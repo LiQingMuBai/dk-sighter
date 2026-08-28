@@ -898,6 +898,7 @@
           </form>
           <div class="toolbar-primary-actions">
             <button id="manualFullRefreshBtn" class="button button-brand" type="button" onclick="handleManualFullRefreshBSC()" hidden>手动全量更新</button>
+            <button class="button button-brand" type="button" onclick="handleBatchRefreshBalance()">批量更新余额</button>
             <button id="batchTransferGasBtn" class="button button-brand" type="button" onclick="handleBatchTransferBSCGas()">批量转手续费</button>
           </div>
         </div>
@@ -1570,6 +1571,47 @@
       } finally {
         button.disabled = false;
         button.textContent = originalText;
+      }
+    }
+
+    async function handleBatchRefreshBalance() {
+      const addresses = getUniqueSelectedAddresses();
+      if (!addresses.length) {
+        showToast('请先勾选地址');
+        return;
+      }
+
+      const confirmed = await showConfirm(
+        '批量更新余额',
+        `确认批量更新当前勾选的 ${addresses.length} 个地址余额吗？`,
+        '确认更新'
+      );
+      if (!confirmed) {
+        return;
+      }
+
+      try {
+        const resp = await fetch('/api/bsc/refresh-address', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            addresses: addresses
+          })
+        });
+
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          showToast(data.message || '批量更新余额失败');
+          return;
+        }
+        showToast(data.message || '批量更新余额成功');
+        setTimeout(() => {
+          window.location.reload();
+        }, 800);
+      } catch (error) {
+        showToast('请求失败，请稍后重试');
       }
     }
 
