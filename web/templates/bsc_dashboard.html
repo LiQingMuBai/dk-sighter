@@ -1,242 +1,291 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>BSC币安链监控平台</title>
+  <script>
+    (function(){
+      try{
+        var q = null;
+        try { q = new URLSearchParams(location.search).get('lang'); } catch(e) {}
+        var s = null;
+        try { s = localStorage.getItem('tronsight_lang'); } catch(e) {}
+        var lang = (q === 'zh' || q === 'en') ? q : (s === 'zh' || s === 'en') ? s : 'en';
+        if (q === 'zh' || q === 'en') { try { localStorage.setItem('tronsight_lang', q); } catch(e) {} }
+        window.__LANG = lang;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+        document.documentElement.setAttribute('data-lang', lang);
+        document.title = lang === 'zh' ? 'BSC币安链监控平台' : 'BSC Monitor';
+      }catch(e){}
+    })();
+  </script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <style>
     :root {
-      --bg: #f4f7fb;
-      --card: #ffffff;
-      --line: #e5e7eb;
-      --text: #111827;
-      --subtext: #6b7280;
-      --brand: #d4af37;
-      --brand-soft: #17130a;
-      --brand-border: #6f5a1c;
-      --action: #111111;
-      --action-soft: #1b1b1b;
-      --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
-      --radius: 18px;
+      color-scheme: dark;
+      --bg: #0b0c0e;
+      --surface: #141619;
+      --surface-2: #191c20;
+      --surface-3: #20242a;
+      --ink: #f3f5f8;
+      --ink-2: #a8b0bb;
+      --ink-3: #767e8a;
+      --line: rgba(255, 255, 255, 0.07);
+      --line-strong: rgba(255, 255, 255, 0.13);
+      --gold: #f0b90b;
+      --gold-hover: #d9a406;
+      --gold-soft: rgba(240, 185, 11, 0.12);
+      --gold-dim: rgba(240, 185, 11, 0.34);
+      --danger: #f0616f;
+      --pos: #3ecf8e;
+      --r-card: 12px;
+      --r-ctrl: 9px;
+      --r-dialog: 14px;
+      --sh-card: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(0, 0, 0, 0.32);
+      --sh-pop: 0 24px 64px rgba(0, 0, 0, 0.6);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, "JetBrains Mono", monospace;
     }
 
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
 
     body {
       margin: 0;
+      min-height: 100vh;
       background: var(--bg);
-      color: var(--text);
+      color: var(--ink);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    :where(a, button, input, select, textarea):focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 2px;
     }
 
     .page {
-      max-width: 1180px;
+      width: 100%;
+      max-width: 1400px;
       margin: 0 auto;
-      padding: 20px 14px 32px;
+      padding: 24px 32px 40px;
     }
 
+    /* ---------- Header actions ---------- */
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .link-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: var(--r-ctrl);
+      background: var(--gold-soft);
+      color: var(--gold);
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      text-decoration: none;
+      transition: background-color 0.14s var(--ease), color 0.14s var(--ease);
+    }
+
+    .link-btn::after {
+      content: "\2192";
+      font-size: 13px;
+      opacity: 0.7;
+    }
+
+    .link-btn:hover {
+      background: var(--gold);
+      color: #0b0c0e;
+    }
+
+    .logout-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 36px;
+      padding: 0 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-ctrl);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease), color 0.14s var(--ease);
+    }
+
+    .logout-btn:hover {
+      background: var(--surface-3);
+      border-color: var(--gold-dim);
+      color: var(--gold);
+    }
+
+    /* ---------- Header ---------- */
     .topbar {
       display: flex;
+      align-items: center;
       justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
-      margin-bottom: 16px;
+      gap: 24px;
+      margin-bottom: 24px;
     }
 
     .brand-head {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
       min-width: 0;
-      padding: 12px 14px;
-      border-radius: 20px;
-      background: linear-gradient(135deg, rgba(20, 24, 40, 0.94), rgba(8, 12, 24, 0.88));
-      border: 1px solid rgba(105, 120, 255, 0.16);
-      box-shadow: 0 0 0 1px rgba(255, 0, 153, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 0 22px rgba(23, 241, 255, 0.08);
     }
 
     .brand-logo {
-      width: 56px;
-      height: 56px;
-      border-radius: 16px;
-      object-fit: cover;
-      box-shadow: 0 0 0 1px rgba(255, 0, 153, 0.24), 0 0 24px rgba(0, 245, 255, 0.28), 0 0 38px rgba(255, 0, 153, 0.14), 0 10px 24px rgba(15, 23, 42, 0.22);
-      background: #0b1120;
+      width: 36px;
+      height: 36px;
       flex-shrink: 0;
+      display: block;
     }
 
     .title {
       margin: 0;
-      font-size: 28px;
-      font-weight: 700;
-      color: #f5f7ff;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      text-shadow: -1px 0 rgba(255, 46, 166, 0.68), 1px 0 rgba(23, 241, 255, 0.68), 0 0 18px rgba(23, 241, 255, 0.16);
+      font-size: 19px;
+      line-height: 1.3;
+      font-weight: 600;
+      letter-spacing: 0;
+      color: var(--ink);
     }
 
     .subtitle {
-      margin: 8px 0 0;
-      color: #98a5c4;
-      font-size: 14px;
-      line-height: 1.6;
-    }
-
-    .nav {
       display: flex;
-      gap: 8px;
+      align-items: center;
       flex-wrap: wrap;
+      gap: 8px;
+      margin: 4px 0 0;
+      color: var(--ink-3);
+      font-size: 13px;
     }
 
-    .nav a {
-      text-decoration: none;
-      border: 1px solid var(--brand-border);
-      background: linear-gradient(180deg, #171717, #0f0f0f);
-      color: var(--brand);
-      border-radius: 12px;
-      padding: 10px 14px;
-      font-size: 14px;
-      box-shadow: inset 0 1px 0 rgba(255, 215, 90, 0.08);
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--gold);
+      box-shadow: 0 0 0 3px var(--gold-soft);
+      flex-shrink: 0;
     }
 
-    .card {
-      background: var(--card);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 18px;
-      margin-bottom: 14px;
+    .subtitle .sep {
+      color: var(--line-strong);
     }
 
+    .subtitle time {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-2);
+    }
+
+    /* ---------- Summary ---------- */
     .summary {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 14px;
-      margin-bottom: 14px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
     }
 
     .summary-card {
-      background: var(--card);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 18px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-card);
+      box-shadow: var(--sh-card);
+      padding: 18px 20px;
     }
 
     .summary-label {
-      color: var(--subtext);
+      color: var(--ink-3);
       font-size: 13px;
       margin-bottom: 10px;
     }
 
     .summary-value {
-      font-size: 28px;
-      font-weight: 800;
-      letter-spacing: 0.02em;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 25px;
+      font-weight: 600;
+      line-height: 1.15;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      word-break: break-word;
     }
 
+    /* ---------- Chart ---------- */
     .chart-card {
-      background: var(--card);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 18px;
-      margin-bottom: 14px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-card);
+      box-shadow: var(--sh-card);
+      padding: 20px;
+      margin-bottom: 16px;
     }
 
     .chart-head {
-      margin-bottom: 12px;
+      margin-bottom: 16px;
     }
 
     .chart-title {
-      margin: 0 0 6px;
-      font-size: 18px;
-      font-weight: 800;
-      letter-spacing: 0.02em;
+      margin: 0 0 4px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink);
     }
 
     .chart-subtitle {
       margin: 0;
-      color: var(--subtext);
-      font-size: 14px;
+      color: var(--ink-3);
+      font-size: 13px;
       line-height: 1.6;
     }
 
     .chart-wrap {
+      width: 100%;
       overflow-x: auto;
     }
 
     .chart-canvas {
+      display: block;
       width: 100%;
       min-width: 900px;
       height: auto;
-      display: block;
-      border-radius: 14px;
-      background: #fff;
+      border-radius: 10px;
+      background: var(--surface);
     }
 
-    .add-head {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 12px;
-    }
-
-    .add-title {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 800;
-      letter-spacing: 0.02em;
-    }
-
-    .add-subtitle {
-      margin: 8px 0 0;
-      color: var(--subtext);
-      font-size: 14px;
-      line-height: 1.6;
-    }
-
-    .add-form {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 12px;
-      align-items: end;
-    }
-
-    .add-label {
-      display: block;
-      color: var(--subtext);
-      font-size: 13px;
-      margin-bottom: 8px;
-    }
-
-    .add-textarea {
-      width: 100%;
-      min-height: 120px;
+    /* ---------- Panel / toolbar ---------- */
+    .card {
+      background: var(--surface);
       border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 12px 14px;
-      font-size: 14px;
-      line-height: 1.7;
-      resize: vertical;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      background: #fff;
-      color: var(--text);
-    }
-
-    .button-brand {
-      color: var(--brand);
-      background: linear-gradient(180deg, #171717, #0f0f0f);
-      border-color: var(--brand-border);
+      border-radius: var(--r-card);
+      box-shadow: var(--sh-card);
+      padding: 20px;
+      margin-bottom: 16px;
     }
 
     .toolbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
+      gap: 16px;
       flex-wrap: wrap;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
     }
 
     .toolbar-left {
@@ -248,15 +297,21 @@
     }
 
     .toolbar-text {
-      color: var(--subtext);
-      font-size: 14px;
+      color: var(--ink-2);
+      font-size: 13px;
+    }
+
+    .toolbar-text span {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--gold);
     }
 
     .toolbar-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
-      flex-wrap: nowrap;
+      gap: 8px;
+      flex-wrap: wrap;
       margin-left: auto;
       justify-content: flex-end;
       min-width: 0;
@@ -265,76 +320,114 @@
     .toolbar-primary-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       margin-left: auto;
       justify-content: flex-end;
       flex-shrink: 0;
     }
 
-    .sort-form {
+    .sort-form,
+    .search-form {
       display: flex;
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
     }
 
-    .search-form {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: nowrap;
-    }
-
     .sort-label {
-      color: var(--subtext);
-      font-size: 14px;
+      color: var(--ink-3);
+      font-size: 13px;
       white-space: nowrap;
     }
 
+    .sort-select,
+    .search-input {
+      height: 36px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface-2);
+      color: var(--ink);
+      border-radius: var(--r-ctrl);
+      padding: 0 12px;
+      font-family: inherit;
+      font-size: 13px;
+      transition: border-color 0.14s var(--ease), box-shadow 0.14s var(--ease);
+    }
+
     .sort-select {
-      min-width: 180px;
-      border: 1px solid var(--line);
-      background: #fff;
-      color: var(--text);
-      border-radius: 12px;
-      padding: 10px 12px;
-      font-size: 14px;
+      min-width: 160px;
     }
 
     .search-input {
       min-width: 220px;
-      border: 1px solid var(--line);
-      background: #fff;
-      color: var(--text);
-      border-radius: 12px;
-      padding: 10px 12px;
-      font-size: 14px;
     }
 
-    .search-link {
+    .sort-select:focus,
+    .search-input:focus {
+      outline: none;
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px var(--gold-soft);
+    }
+
+    /* ---------- Buttons ---------- */
+    .button {
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      height: 36px;
+      padding: 0 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-ctrl);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
       text-decoration: none;
+      cursor: pointer;
+      transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease), color 0.14s var(--ease);
     }
 
-    .button {
-      border: 1px solid var(--brand-border);
-      border-radius: 12px;
-      padding: 10px 14px;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      background: linear-gradient(180deg, #171717, #0f0f0f);
-      color: var(--brand);
-      box-shadow: inset 0 1px 0 rgba(255, 215, 90, 0.08);
+    .button:hover {
+      background: var(--surface-3);
+    }
+
+    .button-brand {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #0b0c0e;
+      font-weight: 600;
+    }
+
+    .button-brand:hover {
+      background: var(--gold-hover);
+      border-color: var(--gold-hover);
     }
 
     .button-danger {
-      background: linear-gradient(180deg, #201a0d, #15110a);
-      color: var(--brand);
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #1a0508;
+      font-weight: 600;
     }
 
+    /* Row and card level actions stay quiet; gold is reserved for primary actions */
+    .row-actions .button-brand,
+    .mobile-actions .button-brand {
+      background: var(--surface-2);
+      border-color: var(--line-strong);
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    .row-actions .button-brand:hover,
+    .mobile-actions .button-brand:hover {
+      background: var(--surface-3);
+      border-color: var(--gold-dim);
+      color: var(--gold);
+    }
+
+    /* ---------- Table ---------- */
     .table-wrap {
       overflow-x: auto;
     }
@@ -344,17 +437,33 @@
       border-collapse: collapse;
     }
 
-    th, td {
-      padding: 14px 10px;
+    th,
+    td {
+      padding: 13px 16px;
       border-bottom: 1px solid var(--line);
       text-align: left;
-      font-size: 14px;
+      font-size: 13.5px;
       vertical-align: middle;
     }
 
     th {
-      color: var(--subtext);
-      font-weight: 600;
+      background: rgba(255, 255, 255, 0.025);
+      color: var(--ink-3);
+      font-size: 12.5px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    tbody tr {
+      transition: background-color 0.12s var(--ease);
+    }
+
+    tbody tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
     }
 
     .action-column {
@@ -372,35 +481,69 @@
     }
 
     .mono {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-family: var(--mono);
+      font-size: 13px;
       word-break: break-all;
+      color: var(--ink-2);
     }
 
     .address-link {
-      color: var(--brand);
+      color: var(--ink);
       text-decoration: none;
     }
 
     .address-link:hover {
+      color: var(--gold);
       text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .balance-link {
+      border: 0;
+      padding: 0;
+      background: transparent;
+      color: var(--ink);
+      font: inherit;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      text-decoration: underline;
+      text-decoration-color: var(--line-strong);
+      text-underline-offset: 3px;
+      transition: color 0.14s var(--ease), text-decoration-color 0.14s var(--ease);
+    }
+
+    .balance-link:hover {
+      color: var(--gold);
+      text-decoration-color: var(--gold);
     }
 
     .delete-link {
       border: 0;
       background: transparent;
-      color: var(--action);
+      color: var(--gold);
       padding: 0;
       cursor: pointer;
-      font-weight: 700;
+      font-weight: 600;
     }
 
     .empty {
       text-align: center;
-      color: var(--subtext);
-      padding: 26px 0 10px;
-      font-size: 14px;
+      color: var(--ink-3);
+      padding: 40px 0;
+      font-size: 13.5px;
     }
 
+    .address-checkbox {
+      width: 15px;
+      height: 15px;
+      margin: 0;
+      accent-color: var(--gold);
+      cursor: pointer;
+      vertical-align: middle;
+    }
+
+    /* ---------- Pager ---------- */
     .pager {
       display: flex;
       justify-content: space-between;
@@ -408,11 +551,14 @@
       gap: 12px;
       flex-wrap: wrap;
       margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
     }
 
     .pager-info {
-      color: var(--subtext);
-      font-size: 14px;
+      color: var(--ink-3);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
     }
 
     .pager-nav {
@@ -423,23 +569,34 @@
 
     .pager-nav a,
     .pager-nav span {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       min-width: 84px;
-      text-align: center;
+      height: 36px;
+      padding: 0 14px;
       text-decoration: none;
-      border-radius: 12px;
-      padding: 10px 12px;
-      font-size: 14px;
-      border: 1px solid var(--brand-border);
-      background: linear-gradient(180deg, #171717, #0f0f0f);
-      color: var(--brand);
-      box-shadow: inset 0 1px 0 rgba(255, 215, 90, 0.08);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-ctrl);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-size: 13px;
+      transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease), color 0.14s var(--ease);
+    }
+
+    .pager-nav a:hover {
+      background: var(--surface-3);
+      border-color: var(--gold-dim);
+      color: var(--gold);
     }
 
     .pager-nav .disabled {
-      color: #8f7a35;
-      background: #141414;
+      color: var(--ink-3);
+      background: var(--surface-2);
+      pointer-events: none;
     }
 
+    /* ---------- Mobile list ---------- */
     .mobile-list {
       display: none;
       gap: 12px;
@@ -447,9 +604,10 @@
     }
 
     .mobile-card {
+      background: var(--surface-2);
       border: 1px solid var(--line);
-      border-radius: 16px;
-      padding: 14px;
+      border-radius: var(--r-card);
+      padding: 16px;
     }
 
     .mobile-row {
@@ -457,54 +615,50 @@
       justify-content: space-between;
       gap: 10px;
       margin-bottom: 10px;
-      font-size: 14px;
+      font-size: 13.5px;
     }
 
     .mobile-label {
-      color: var(--subtext);
+      color: var(--ink-3);
       min-width: 86px;
     }
 
     .mobile-actions {
-      margin-top: 10px;
-      display: flex;
-      justify-content: flex-end;
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
     }
 
-    .balance-link {
-      border: 0;
-      padding: 0;
-      background: transparent;
-      color: #caa43b;
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer;
-      text-decoration: underline;
-      text-decoration-color: rgba(212, 175, 55, 0.45);
-      text-underline-offset: 3px;
+    .mobile-actions .button {
+      width: 100%;
     }
 
+    /* ---------- Toast ---------- */
     .toast {
       position: fixed;
       left: 50%;
       bottom: 24px;
       transform: translateX(-50%);
-      background: rgba(17, 24, 39, 0.94);
-      color: #fff;
-      padding: 12px 16px;
-      border-radius: 999px;
-      font-size: 14px;
-      display: none;
-      z-index: 20;
-      max-width: calc(100vw - 28px);
+      min-width: 220px;
+      max-width: calc(100vw - 32px);
+      padding: 11px 16px;
+      border-radius: 10px;
+      background: rgba(23, 26, 31, 0.96);
+      border: 1px solid var(--line-strong);
+      color: var(--ink);
+      font-size: 13px;
+      line-height: 1.5;
       text-align: center;
+      display: none;
+      z-index: 999;
     }
 
+    /* ---------- Dialogs ---------- */
     .dialog-mask {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.45);
+      background: rgba(3, 4, 6, 0.6);
       display: none;
       align-items: center;
       justify-content: center;
@@ -518,78 +672,88 @@
 
     .dialog {
       width: min(420px, 100%);
-      background: #fff;
-      border-radius: 18px;
-      padding: 18px;
-      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.2);
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-dialog);
+      padding: 20px;
+      box-shadow: var(--sh-pop);
     }
 
     .dialog-success-badge {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      background: rgba(22, 163, 74, 0.1);
-      color: #15803d;
-      font-size: 13px;
-      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 6px;
+      background: var(--gold-soft);
+      color: var(--gold);
+      font-size: 12px;
       margin-bottom: 12px;
     }
 
     .dialog-success-badge::before {
       content: "";
-      width: 8px;
-      height: 8px;
+      width: 6px;
+      height: 6px;
       border-radius: 999px;
       background: currentColor;
-      box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.12);
     }
 
     .dialog-title {
       margin: 0 0 8px;
-      font-size: 18px;
-      font-weight: 700;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--ink);
     }
 
     .dialog-text {
       margin: 0;
-      color: var(--subtext);
-      font-size: 14px;
+      color: var(--ink-2);
+      font-size: 13.5px;
       line-height: 1.7;
     }
 
     .dialog-actions {
-      margin-top: 16px;
+      margin-top: 20px;
       display: flex;
       justify-content: flex-end;
-      gap: 10px;
+      gap: 8px;
     }
 
     .dialog-actions button {
-      border: 1px solid var(--brand-border);
-      border-radius: 12px;
-      padding: 10px 14px;
-      font-size: 14px;
+      height: 36px;
+      padding: 0 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-ctrl);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
       cursor: pointer;
-      background: linear-gradient(180deg, #171717, #0f0f0f);
-      color: var(--brand);
+      transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease), color 0.14s var(--ease);
     }
 
-    .dialog-cancel {
-      background: linear-gradient(180deg, #171717, #0f0f0f);
-      color: var(--brand);
+    .dialog-actions button:hover {
+      background: var(--surface-3);
     }
 
     .dialog-ok {
-      background: linear-gradient(180deg, #1f190b, #141008);
-      color: var(--brand);
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #0b0c0e;
+      font-weight: 600;
     }
 
+    .dialog-ok:hover {
+      background: var(--gold-hover);
+      border-color: var(--gold-hover);
+    }
+
+    /* ---------- Transfer dialog ---------- */
     .transfer-mask {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.52);
+      background: rgba(3, 4, 6, 0.66);
       display: none;
       align-items: center;
       justify-content: center;
@@ -607,9 +771,10 @@
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      background: #fff;
-      border-radius: 22px;
-      box-shadow: 0 28px 80px rgba(15, 23, 42, 0.24);
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-dialog);
+      box-shadow: var(--sh-pop);
     }
 
     .transfer-head {
@@ -623,27 +788,35 @@
 
     .transfer-title {
       margin: 0;
-      font-size: 18px;
-      font-weight: 700;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--ink);
     }
 
     .transfer-meta {
-      margin: 8px 0 0;
-      color: var(--subtext);
+      margin: 6px 0 0;
+      color: var(--ink-2);
       font-size: 13px;
       line-height: 1.6;
       word-break: break-all;
     }
 
     .transfer-close {
-      border: 1px solid var(--brand-border);
-      background: linear-gradient(180deg, #171717, #0f0f0f);
-      color: var(--brand);
-      border-radius: 12px;
-      padding: 10px 14px;
-      font-size: 14px;
-      cursor: pointer;
       flex-shrink: 0;
+      height: 36px;
+      padding: 0 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-ctrl);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background-color 0.14s var(--ease);
+    }
+
+    .transfer-close:hover {
+      background: var(--surface-3);
     }
 
     .transfer-toolbar {
@@ -657,28 +830,37 @@
 
     .transfer-tabs {
       display: inline-flex;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 6px;
+      padding: 3px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface-2);
     }
 
     .transfer-tab {
-      border: 1px solid var(--brand-border);
-      background: linear-gradient(180deg, #171717, #0f0f0f);
-      color: var(--brand);
-      border-radius: 999px;
-      padding: 8px 14px;
-      font-size: 14px;
+      height: 30px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--ink-2);
+      font-family: inherit;
+      font-size: 13px;
       cursor: pointer;
+      transition: background-color 0.14s var(--ease), color 0.14s var(--ease);
+    }
+
+    .transfer-tab:hover {
+      color: var(--ink);
     }
 
     .transfer-tab.active {
-      background: linear-gradient(180deg, #2a2110, #18120a);
-      border-color: #a8842b;
-      color: var(--brand);
+      background: var(--gold-soft);
+      color: var(--gold);
     }
 
     .transfer-summary {
-      color: var(--subtext);
+      color: var(--ink-3);
       font-size: 13px;
     }
 
@@ -690,10 +872,10 @@
 
     .transfer-loading,
     .transfer-empty {
-      padding: 42px 16px;
+      padding: 44px 16px;
       text-align: center;
-      color: var(--subtext);
-      font-size: 14px;
+      color: var(--ink-3);
+      font-size: 13.5px;
     }
 
     .transfer-table-wrap {
@@ -705,14 +887,18 @@
     }
 
     .transfer-table .mono {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-family: var(--mono);
+      font-size: 12.5px;
       word-break: break-all;
+      color: var(--ink-2);
     }
 
     .transfer-table .amount {
+      font-family: var(--mono);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
-      font-weight: 700;
+      font-weight: 600;
+      color: var(--ink);
     }
 
     .transfer-status {
@@ -720,12 +906,12 @@
       align-items: center;
       justify-content: center;
       min-width: 52px;
-      padding: 4px 8px;
-      border-radius: 999px;
-      background: var(--brand-soft);
-      color: var(--brand);
+      padding: 2px 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--surface-2);
+      color: var(--ink-2);
       font-size: 12px;
-      font-weight: 700;
     }
 
     .transfer-pager {
@@ -739,7 +925,7 @@
     }
 
     .transfer-pager-info {
-      color: var(--subtext);
+      color: var(--ink-3);
       font-size: 13px;
       line-height: 1.5;
     }
@@ -751,27 +937,54 @@
     }
 
     .transfer-pager-btn {
-      border: 1px solid var(--brand-border);
-      background: linear-gradient(180deg, #171717, #0f0f0f);
-      color: var(--brand);
-      border-radius: 10px;
-      padding: 9px 14px;
-      font-size: 14px;
+      height: 36px;
+      min-width: 88px;
+      padding: 0 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-ctrl);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
       cursor: pointer;
+      transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease), color 0.14s var(--ease);
+    }
+
+    .transfer-pager-btn:hover {
+      background: var(--surface-3);
+      border-color: var(--gold-dim);
+      color: var(--gold);
     }
 
     .transfer-pager-btn:disabled {
+      color: var(--ink-3);
+      background: var(--surface-2);
       cursor: not-allowed;
-      color: #8f7a35;
-      background: #141414;
+    }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 1100px) {
+      .page {
+        padding: 20px 20px 32px;
+      }
     }
 
     @media (max-width: 900px) {
-      .topbar {
-        flex-direction: column;
+      .page {
+        padding: 16px 12px 28px;
       }
 
-      .add-form {
+      .top-actions {
+        flex-wrap: wrap;
+      }
+
+      .topbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+      }
+
+      .summary {
         grid-template-columns: 1fr;
       }
 
@@ -783,8 +996,20 @@
         display: flex;
       }
 
-      .title {
-        font-size: 24px;
+      .toolbar,
+      .toolbar-left,
+      .toolbar-actions {
+        align-items: stretch;
+      }
+
+      .toolbar-actions {
+        flex-wrap: wrap;
+        margin-left: 0;
+        justify-content: flex-start;
+      }
+
+      .toolbar-primary-actions {
+        margin-left: 0;
       }
 
       .transfer-head,
@@ -805,59 +1030,87 @@
       .transfer-close {
         width: 100%;
       }
+    }
 
-      .toolbar,
-      .toolbar-left,
-      .toolbar-actions {
+    @media (max-width: 480px) {
+      .mobile-actions {
+        grid-template-columns: 1fr;
+      }
+
+      .pager {
+        flex-direction: column;
         align-items: stretch;
       }
 
-      .toolbar-actions {
-        flex-wrap: wrap;
-        margin-left: 0;
-        justify-content: flex-start;
+      .pager-nav {
+        justify-content: space-between;
       }
     }
+    .lang-switch{display:inline-flex;align-items:center;height:36px;padding:2px;gap:2px;border:1px solid var(--line-strong);border-radius:var(--r-ctrl);background:var(--surface);}
+    .lang-switch button{appearance:none;border:0;background:transparent;color:var(--ink-2);font-family:inherit;font-size:12.5px;line-height:1;height:30px;min-width:34px;padding:0 8px;border-radius:calc(var(--r-ctrl) - 3px);cursor:pointer;transition:background-color .14s var(--ease),color .14s var(--ease);}
+    .lang-switch button:hover{color:var(--ink);}
+    .lang-switch button.active{background:var(--gold-soft);color:var(--gold);font-weight:600;}
   </style>
 </head>
 <body>
   <div class="page">
     <div class="topbar">
       <div class="brand-head">
-        <img
-          class="brand-logo"
-          src="https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=dark%20cyberpunk%20nightclub%20logo%2C%20glowing%20wireframe%20hexagon%20blockchain%20symbol%2C%20neon%20magenta%20and%20cyan%20glitch%20effect%2C%20black%20background%2C%20sharp%20futuristic%20lines%2C%20punk%20tech%20branding%2C%20clean%20centered%20icon%2C%20no%20text%2C%20bold%20high%20contrast&image_size=square_hd"
-          alt="TronSight Logo">
+        <svg class="brand-logo" viewBox="0 0 64 64" role="img" aria-label="TronSight">
+          <defs>
+            <linearGradient id="bscBrandMark" x1="9.6" y1="6.4" x2="54.4" y2="57.6" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#f7d15a"/>
+              <stop offset="1" stop-color="#e0a92e"/>
+            </linearGradient>
+          </defs>
+          <rect width="64" height="64" rx="14" fill="#0b0c0e"/>
+          <rect x="4" y="4" width="56" height="56" rx="12" fill="none" stroke="url(#bscBrandMark)" stroke-width="1.8" opacity="0.5"/>
+          <path d="M32 13.6L47.2 22.4V40L32 48.8L16.8 40V22.4Z" fill="none" stroke="url(#bscBrandMark)" stroke-width="3.2" stroke-linejoin="round"/>
+          <circle cx="32" cy="31.2" r="4.8" fill="url(#bscBrandMark)"/>
+        </svg>
         <div>
-          <h1 class="title">BSC币安链监控平台</h1>
-          <p class="subtitle">页面生成时间：{{ .GeneratedAt }}</p>
+          <h1 class="title" data-i18n="bsc.title">BSC 币安链监控平台</h1>
+          <p class="subtitle">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span data-i18n="bsc.subtitle_live">实时</span>
+            <span class="sep">·</span>
+            <span data-i18n="bsc.subtitle_board">Gas 充值看板</span>
+            <span class="sep">·</span>
+            <time datetime="{{ .GeneratedAt }}">{{ .GeneratedAt }}</time>
+          </p>
         </div>
       </div>
-      <div class="nav">
-        <a href="/">返回Tron后台</a>
-        <a href="/docs">API文档</a>
+      <div class="top-actions">
+        <div class="lang-switch" role="group" data-i18n-aria="lang.label" aria-label="语言">
+          <button type="button" data-lang="zh">中</button>
+          <button type="button" data-lang="en">EN</button>
+        </div>
+        <a class="link-btn" href="/" data-i18n="bsc.nav_tron">Tron 监控后台</a>
+        <form method="post" action="/logout">
+          <button class="logout-btn" type="submit" data-i18n="bsc.logout">退出登录</button>
+        </form>
       </div>
     </div>
 
     <div class="summary">
       <div class="summary-card">
-        <div class="summary-label">监控地址数</div>
+        <div class="summary-label" data-i18n="bsc.summary_addresses">监控地址数</div>
         <div class="summary-value">{{ .Total }}</div>
       </div>
       <div class="summary-card">
-        <div class="summary-label">Tron 链 USDT 总金额</div>
+        <div class="summary-label" data-i18n="bsc.summary_tron_usdt">Tron 链 USDT 总金额</div>
         <div class="summary-value">{{ .TronUSDTTotal }}</div>
       </div>
       <div class="summary-card">
-        <div class="summary-label">BSC 链 USDT 总金额</div>
+        <div class="summary-label" data-i18n="bsc.summary_bsc_usdt">BSC 链 USDT 总金额</div>
         <div class="summary-value">{{ .BSCUSDTTotal }}</div>
       </div>
     </div>
 
     <div class="chart-card">
       <div class="chart-head">
-        <h2 class="chart-title">每日Gas充值柱状图</h2>
-        <p class="chart-subtitle">横轴按日期，纵轴按每日 Gas 充值成功次数统计，点击柱子可查看当天数值。</p>
+        <h2 class="chart-title" data-i18n="bsc.chart_title">每日Gas充值柱状图</h2>
+        <p class="chart-subtitle" data-i18n="bsc.chart_subtitle">横轴按日期，纵轴按每日 Gas 充值成功次数统计，点击柱子可查看当天数值。</p>
       </div>
       <div class="chart-wrap">
         <canvas
@@ -873,33 +1126,24 @@
     <div class="card">
       <div class="toolbar">
         <div class="toolbar-left">
-          <div class="toolbar-text">当前页已选 <span id="selectedCount">0</span> 个地址，共 {{ .Total }} 条记录</div>
-          <form class="sort-form" method="get" action="/bsc">
-            <input type="hidden" name="page" value="1">
-            <input type="hidden" name="address" value="{{ .AddressQuery }}">
-            <label class="sort-label" for="sortSelect">Sort 排序</label>
-            <select id="sortSelect" class="sort-select" name="sort" onchange="this.form.submit()">
-              <option value="usdt_desc" {{ if eq .Sort "usdt_desc" }}selected{{ end }}>USDT 余额 从大到小</option>
-              <option value="usdt_asc" {{ if eq .Sort "usdt_asc" }}selected{{ end }}>USDT 余额 从小到大</option>
-              <option value="bnb_desc" {{ if eq .Sort "bnb_desc" }}selected{{ end }}>BNB 余额 从大到小</option>
-              <option value="bnb_asc" {{ if eq .Sort "bnb_asc" }}selected{{ end }}>BNB 余额 从小到大</option>
-            </select>
-          </form>
+          <div class="toolbar-text"><span data-i18n="bsc.page_selected">当前页已选</span> <span id="selectedCount">0</span> <span data-i18n="bsc.page_selected_mid">个地址，共</span> {{ .Total }} <span data-i18n="bsc.page_selected_end">条记录</span></div>
         </div>
         <div class="toolbar-actions">
           <form class="search-form" method="get" action="/bsc">
             <input type="hidden" name="page" value="1">
-            <input type="hidden" name="sort" value="{{ .Sort }}">
-            <input id="addressSearch" class="search-input" type="text" name="address" value="{{ .AddressQuery }}" placeholder="输入 BSC 地址片段快速过滤">
-            <button class="button button-brand" type="submit">检索</button>
-            {{ if .AddressQuery }}
-            <a class="button search-link" href="/bsc?sort={{ .Sort }}">清空</a>
-            {{ end }}
+            <label class="sort-label" for="mnemonicTagSelect" data-i18n="bsc.filter_tag">标签</label>
+            <select id="mnemonicTagSelect" class="sort-select" name="mnemonic_tag" onchange="this.form.submit()">
+              {{ range .MnemonicTags }}
+              <option value="{{ . }}" {{ if eq . $.MnemonicTag }}selected{{ end }}>{{ . }}</option>
+              {{ end }}
+            </select>
+            <input id="addressSearch" class="search-input" type="text" name="address" value="{{ .AddressQuery }}" data-i18n-ph="bsc.search_ph" placeholder="输入 BSC 地址片段快速过滤">
+            <button class="button button-brand" type="submit" data-i18n="bsc.search_btn">检索</button>
           </form>
           <div class="toolbar-primary-actions">
-            <button id="manualFullRefreshBtn" class="button button-brand" type="button" onclick="handleManualFullRefreshBSC()" hidden>手动全量更新</button>
-            <button class="button button-brand" type="button" onclick="handleBatchRefreshBalance()">批量更新余额</button>
-            <button id="batchTransferGasBtn" class="button button-brand" type="button" onclick="handleBatchTransferBSCGas()">批量转手续费</button>
+            <button id="manualFullRefreshBtn" class="button button-brand" type="button" onclick="handleManualFullRefreshBSC()" data-i18n="bsc.manual_refresh" hidden>手动全量更新</button>
+            <button class="button button-brand" type="button" onclick="handleBatchRefreshBalance()" data-i18n="bsc.batch_refresh">批量更新余额</button>
+            <button id="batchTransferGasBtn" class="button button-brand" type="button" onclick="handleBatchTransferBSCGas()" data-i18n="bsc.batch_transfer">批量转手续费</button>
           </div>
         </div>
       </div>
@@ -909,11 +1153,11 @@
           <thead>
             <tr>
 	              <th style="width: 48px;"><input id="selectAll" type="checkbox"></th>
-	              <th>地址</th>
+	              <th data-i18n="bsc.th_address">地址</th>
 	              <th>BNB</th>
 	              <th>USDT</th>
-	              <th>更新时间</th>
-	              <th class="action-column">功能</th>
+	              <th data-i18n="bsc.th_updated">更新时间</th>
+	              <th class="action-column" data-i18n="bsc.th_actions">功能</th>
             </tr>
           </thead>
           <tbody>
@@ -927,15 +1171,15 @@
 	                  <td>{{ .UpdatedAt }}</td>
 	                  <td class="action-column">
 	                    <div class="row-actions">
-                      <button class="button button-brand" type="button" data-address="{{ .Address }}" onclick="handleRefreshBSCAddress(this)">更新余额</button>
-                      <button class="button button-brand" type="button" data-address="{{ .Address }}" onclick="handleTransferBSCGas(this)">转手续费</button>
+                      <button class="button button-brand" type="button" data-address="{{ .Address }}" onclick="handleRefreshBSCAddress(this)" data-i18n="bsc.refresh_balance">更新余额</button>
+                      <button class="button button-brand" type="button" data-address="{{ .Address }}" onclick="handleTransferBSCGas(this)" data-i18n="bsc.transfer_gas">转手续费</button>
                     </div>
                   </td>
                 </tr>
               {{ end }}
             {{ else }}
               <tr>
-                <td class="empty" colspan="6">{{ if .AddressQuery }}未找到匹配的 BSC 地址{{ else }}暂无 BSC 监控地址{{ end }}</td>
+                <td class="empty" colspan="6">{{ if or .AddressQuery .MnemonicTag }}<span data-i18n="bsc.empty_no_match">未找到匹配的 BSC 地址</span>{{ else }}<span data-i18n="bsc.empty_none">暂无 BSC 监控地址</span>{{ end }}</td>
               </tr>
             {{ end }}
           </tbody>
@@ -947,10 +1191,10 @@
           {{ range .Records }}
             <div class="mobile-card">
               <div class="mobile-row">
-                <label><input class="address-checkbox" type="checkbox" value="{{ .Address }}"> 选择</label>
+                <label><input class="address-checkbox" type="checkbox" value="{{ .Address }}"> <span data-i18n="bsc.mobile_select">选择</span></label>
               </div>
               <div class="mobile-row">
-                <div class="mobile-label">地址</div>
+                <div class="mobile-label" data-i18n="bsc.th_address">地址</div>
                 <div class="mono"><a class="address-link" href="https://bscscan.com/address/{{ .Address }}" target="_blank" rel="noopener noreferrer">{{ .Address }}</a></div>
               </div>
               <div class="mobile-row">
@@ -962,12 +1206,12 @@
                 <div><button class="balance-link" type="button" onclick="openTransferModal('{{ .Address }}', 'USDT')">{{ .USDT }}</button></div>
               </div>
               <div class="mobile-row">
-                <div class="mobile-label">更新时间</div>
+                <div class="mobile-label" data-i18n="bsc.th_updated">更新时间</div>
                 <div>{{ .UpdatedAt }}</div>
               </div>
               <div class="mobile-actions">
-                <button class="button button-brand" type="button" data-address="{{ .Address }}" onclick="handleRefreshBSCAddress(this)">更新余额</button>
-                <button class="button button-brand" type="button" data-address="{{ .Address }}" onclick="handleTransferBSCGas(this)">转手续费</button>
+                <button class="button button-brand" type="button" data-address="{{ .Address }}" onclick="handleRefreshBSCAddress(this)" data-i18n="bsc.refresh_balance">更新余额</button>
+                <button class="button button-brand" type="button" data-address="{{ .Address }}" onclick="handleTransferBSCGas(this)" data-i18n="bsc.transfer_gas">转手续费</button>
               </div>
             </div>
           {{ end }}
@@ -975,17 +1219,17 @@
       </div>
 
       <div class="pager">
-        <div class="pager-info">第 {{ .Page }} / {{ .TotalPages }} 页，每页 {{ .PageSize }} 条</div>
+        <div class="pager-info"><span data-i18n="bsc.pager_page">第</span> {{ .Page }} / {{ .TotalPages }} <span data-i18n="bsc.pager_of">页，每页</span> {{ .PageSize }} <span data-i18n="bsc.pager_unit">条</span></div>
         <div class="pager-nav">
           {{ if .HasPrev }}
-            <a href="/bsc?page={{ .PrevPage }}&sort={{ .Sort }}{{ if .AddressQuery }}&address={{ .AddressQuery | urlquery }}{{ end }}">上一页</a>
+            <a href="/bsc?page={{ .PrevPage }}{{ if .AddressQuery }}&address={{ .AddressQuery | urlquery }}{{ end }}{{ if .MnemonicTag }}&mnemonic_tag={{ .MnemonicTag | urlquery }}{{ end }}" data-i18n="bsc.prev_page">上一页</a>
           {{ else }}
-            <span class="disabled">上一页</span>
+            <span class="disabled" data-i18n="bsc.prev_page">上一页</span>
           {{ end }}
           {{ if .HasNext }}
-            <a href="/bsc?page={{ .NextPage }}&sort={{ .Sort }}{{ if .AddressQuery }}&address={{ .AddressQuery | urlquery }}{{ end }}">下一页</a>
+            <a href="/bsc?page={{ .NextPage }}{{ if .AddressQuery }}&address={{ .AddressQuery | urlquery }}{{ end }}{{ if .MnemonicTag }}&mnemonic_tag={{ .MnemonicTag | urlquery }}{{ end }}" data-i18n="bsc.next_page">下一页</a>
           {{ else }}
-            <span class="disabled">下一页</span>
+            <span class="disabled" data-i18n="bsc.next_page">下一页</span>
           {{ end }}
         </div>
       </div>
@@ -996,22 +1240,22 @@
 
   <div id="confirmMask" class="dialog-mask">
     <div class="dialog">
-      <h3 id="confirmTitle" class="dialog-title">确认操作</h3>
+      <h3 id="confirmTitle" class="dialog-title" data-i18n="bsc.confirm_title">确认操作</h3>
       <p id="confirmText" class="dialog-text"></p>
       <div class="dialog-actions">
-        <button id="confirmCancel" class="dialog-cancel" type="button">取消</button>
-        <button id="confirmOk" class="dialog-ok" type="button">确认</button>
+        <button id="confirmCancel" class="dialog-cancel" type="button" data-i18n="bsc.cancel">取消</button>
+        <button id="confirmOk" class="dialog-ok" type="button" data-i18n="bsc.confirm">确认</button>
       </div>
     </div>
   </div>
 
   <div id="completionMask" class="dialog-mask">
     <div class="dialog">
-      <div class="dialog-success-badge">任务完成</div>
-      <h3 id="completionTitle" class="dialog-title">操作已完成</h3>
+      <div class="dialog-success-badge" data-i18n="bsc.task_complete">任务完成</div>
+      <h3 id="completionTitle" class="dialog-title" data-i18n="bsc.operation_done">操作已完成</h3>
       <p id="completionText" class="dialog-text"></p>
       <div class="dialog-actions">
-        <button id="completionOk" class="dialog-ok" type="button">知道了</button>
+        <button id="completionOk" class="dialog-ok" type="button" data-i18n="bsc.got_it">知道了</button>
       </div>
     </div>
   </div>
@@ -1020,32 +1264,32 @@
     <div class="transfer-dialog">
       <div class="transfer-head">
         <div>
-          <h3 id="transferTitle" class="transfer-title">流水记录</h3>
+          <h3 id="transferTitle" class="transfer-title" data-i18n="bsc.transfer_records">流水记录</h3>
           <p id="transferMeta" class="transfer-meta"></p>
         </div>
-        <button class="transfer-close" type="button" onclick="closeTransferModal()">关闭</button>
+        <button class="transfer-close" type="button" onclick="closeTransferModal()" data-i18n="bsc.close">关闭</button>
       </div>
       <div class="transfer-toolbar">
         <div class="transfer-tabs">
-          <button id="transferTabIn" class="transfer-tab active" type="button" onclick="switchTransferDirection('in')">转入</button>
-          <button id="transferTabOut" class="transfer-tab" type="button" onclick="switchTransferDirection('out')">转出</button>
+          <button id="transferTabIn" class="transfer-tab active" type="button" onclick="switchTransferDirection('in')" data-i18n="bsc.tab_in">转入</button>
+          <button id="transferTabOut" class="transfer-tab" type="button" onclick="switchTransferDirection('out')" data-i18n="bsc.tab_out">转出</button>
         </div>
         <div id="transferSummary" class="transfer-summary"></div>
       </div>
       <div class="transfer-content">
-        <div id="transferLoading" class="transfer-loading">加载中...</div>
-        <div id="transferEmpty" class="transfer-empty" style="display:none;">记录为空</div>
+        <div id="transferLoading" class="transfer-loading" data-i18n="bsc.loading">加载中...</div>
+        <div id="transferEmpty" class="transfer-empty" style="display:none;" data-i18n="bsc.empty_record">记录为空</div>
         <div id="transferTableWrap" class="transfer-table-wrap" style="display:none;">
           <table class="transfer-table">
             <thead>
               <tr>
-                <th>时间</th>
-                <th>区块</th>
-                <th>金额</th>
+                <th data-i18n="bsc.th_time">时间</th>
+                <th data-i18n="bsc.th_block">区块</th>
+                <th data-i18n="bsc.th_amount">金额</th>
                 <th>From</th>
                 <th>To</th>
-                <th>交易哈希</th>
-                <th>状态</th>
+                <th data-i18n="bsc.th_txhash">交易哈希</th>
+                <th data-i18n="bsc.th_status">状态</th>
               </tr>
             </thead>
             <tbody id="transferTableBody"></tbody>
@@ -1055,8 +1299,8 @@
       <div id="transferPager" class="transfer-pager" style="display:none;">
         <div id="transferPagerInfo" class="transfer-pager-info"></div>
         <div class="transfer-pager-actions">
-          <button id="transferPrevBtn" class="transfer-pager-btn" type="button" onclick="changeTransferPage(-1)">上一页</button>
-          <button id="transferNextBtn" class="transfer-pager-btn" type="button" onclick="changeTransferPage(1)">下一页</button>
+          <button id="transferPrevBtn" class="transfer-pager-btn" type="button" onclick="changeTransferPage(-1)" data-i18n="bsc.prev_page">上一页</button>
+          <button id="transferNextBtn" class="transfer-pager-btn" type="button" onclick="changeTransferPage(1)" data-i18n="bsc.next_page">下一页</button>
         </div>
       </div>
     </div>
@@ -1074,9 +1318,6 @@
       requestId: 0
     };
     let manualRefreshStatusTimer = null;
-    const manualRefreshIdleText = '手动全量更新';
-    const manualRefreshRunningText = '有手动任务执行中';
-    const scheduledRefreshRunningText = '有后台定时任务运行中';
     let bscTransferGasStatusPollTimer = null;
 
     function showToast(message) {
@@ -1089,7 +1330,7 @@
       }, 2200);
     }
 
-    function showCompletionNotice(message, title = '操作已完成') {
+    function showCompletionNotice(message, title = t('bsc.operation_done')) {
       showToast(message);
       const mask = document.getElementById('completionMask');
       const titleNode = document.getElementById('completionTitle');
@@ -1120,16 +1361,16 @@
       const manualRunning = Boolean(status && status.manual_running);
       if (scheduledRunning) {
         button.disabled = true;
-        button.textContent = scheduledRefreshRunningText;
+        button.textContent = t('bsc.scheduled_running');
         return;
       }
       if (manualRunning) {
         button.disabled = true;
-        button.textContent = manualRefreshRunningText;
+        button.textContent = t('bsc.manual_running');
         return;
       }
       button.disabled = false;
-      button.textContent = manualRefreshIdleText;
+      button.textContent = t('bsc.manual_refresh');
     }
 
     async function refreshManualRefreshStatus() {
@@ -1165,7 +1406,7 @@
       if (Number.isNaN(date.getTime())) {
         return '-';
       }
-      return date.toLocaleString('zh-CN', { hour12: false });
+      return date.toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US', { hour12: false });
     }
 
     function closeTransferModal() {
@@ -1217,15 +1458,15 @@
       const nextBtn = document.getElementById('transferNextBtn');
       const totalPages = Math.max(1, Math.ceil(transferState.totalCount / transferState.pageSize));
 
-      title.textContent = `${transferState.asset} ${transferState.direction === 'in' ? '转入记录' : '转出记录'}`;
-      meta.textContent = `监控地址：${transferState.address}`;
-      summary.textContent = `共 ${transferState.totalCount} 条，当前第 ${transferState.page} / ${totalPages} 页`;
+      title.textContent = `${transferState.asset} ${transferState.direction === 'in' ? t('bsc.transfer_in_records') : t('bsc.transfer_out_records')}`;
+      meta.textContent = tf('bsc.transfer_meta', { address: transferState.address });
+      summary.textContent = tf('bsc.transfer_summary', { total: transferState.totalCount, page: transferState.page, pages: totalPages });
       document.getElementById('transferTabIn').classList.toggle('active', transferState.direction === 'in');
       document.getElementById('transferTabOut').classList.toggle('active', transferState.direction === 'out');
 
       loading.style.display = 'none';
       if (!records.length) {
-        empty.textContent = '记录为空';
+        empty.textContent = t('bsc.empty_record');
         empty.style.display = 'block';
         tableWrap.style.display = 'none';
         pager.style.display = 'none';
@@ -1246,7 +1487,7 @@
           <td><span class="transfer-status">${escapeHTML(record.status || '-')}</span></td>
         </tr>
       `).join('');
-      pagerInfo.textContent = `共 ${transferState.totalCount} 条，每页 ${transferState.pageSize} 条`;
+      pagerInfo.textContent = tf('bsc.transfer_pager_info', { total: transferState.totalCount, size: transferState.pageSize });
       prevBtn.disabled = transferState.page <= 1;
       nextBtn.disabled = transferState.page >= totalPages;
     }
@@ -1279,7 +1520,7 @@
           return;
         }
         if (!resp.ok || !data.success) {
-          throw new Error((data && data.message) || '加载流水失败');
+          throw new Error((data && data.message) || t('bsc.load_transfer_failed'));
         }
         transferState.totalCount = Number(data.total_count || 0);
         renderTransferModal(Array.isArray(data.records) ? data.records : []);
@@ -1292,7 +1533,7 @@
         empty.style.display = 'block';
         tableWrap.style.display = 'none';
         pager.style.display = 'none';
-        empty.textContent = (error && error.message) ? `加载失败：${error.message}` : '加载失败';
+        empty.textContent = (error && error.message) ? tf('bsc.load_failed_detail', { msg: error.message }) : t('bsc.load_failed');
       }
     }
 
@@ -1309,13 +1550,13 @@
       const btn = document.getElementById('addBtn');
       const addresses = normalizeInputAddresses(textarea ? textarea.value : '');
       if (!addresses.length) {
-        showToast('请先输入地址');
+        showToast(t('bsc.need_address'));
         return;
       }
 
       if (btn) {
         btn.disabled = true;
-        btn.textContent = '提交中...';
+        btn.textContent = t('bsc.submitting');
       }
 
       try {
@@ -1326,23 +1567,23 @@
         });
         const data = await resp.json();
         if (!resp.ok || !data.success) {
-          showToast((data && data.message) ? data.message : '添加失败');
+          showToast((data && data.message) ? data.message : t('bsc.add_failed'));
           return;
         }
         const invalidCount = (data.invalid_addresses || []).length;
         const duplicateCount = (data.duplicate_addresses || []).length;
         if (invalidCount || duplicateCount) {
-          showToast(`添加成功 ${data.count || 0} 个，重复 ${duplicateCount} 个，无效 ${invalidCount} 个`);
+          showToast(tf('bsc.add_success_detail', { count: data.count || 0, dup: duplicateCount, invalid: invalidCount }));
         } else {
-          showToast('添加成功');
+          showToast(t('bsc.add_success'));
         }
         window.setTimeout(() => window.location.reload(), 400);
       } catch (error) {
-        showToast('请求失败，请稍后重试');
+        showToast(t('bsc.request_failed'));
       } finally {
         if (btn) {
           btn.disabled = false;
-          btn.textContent = '添加地址';
+          btn.textContent = t('bsc.add_address');
         }
       }
     }
@@ -1370,10 +1611,10 @@
       const barHits = [];
 
       ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = '#141619';
       ctx.fillRect(0, 0, width, height);
 
-      ctx.strokeStyle = '#e5e7eb';
+      ctx.strokeStyle = '#2b3038';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(padding.left, padding.top);
@@ -1381,14 +1622,14 @@
       ctx.lineTo(padding.left + chartWidth, padding.top + chartHeight);
       ctx.stroke();
 
-      ctx.fillStyle = '#6b7280';
+      ctx.fillStyle = '#7c8492';
       ctx.font = '12px sans-serif';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
       for (let i = 0; i <= 4; i++) {
         const value = Math.round((maxValue / 4) * (4 - i));
         const y = padding.top + (chartHeight / 4) * i;
-        ctx.strokeStyle = '#f3f4f6';
+        ctx.strokeStyle = '#1d2127';
         ctx.beginPath();
         ctx.moveTo(padding.left, y);
         ctx.lineTo(padding.left + chartWidth, y);
@@ -1396,7 +1637,7 @@
         ctx.fillText(String(value), padding.left - 8, y);
       }
 
-      ctx.fillStyle = '#d4af37';
+      ctx.fillStyle = '#f0b90b';
       values.forEach((value, index) => {
         const centerX = padding.left + slotWidth * index + slotWidth / 2;
         const y = padding.top + chartHeight - (value / maxValue) * chartHeight;
@@ -1411,24 +1652,24 @@
           label: labels[index],
           value,
         });
-        ctx.fillStyle = '#4b5563';
+        ctx.fillStyle = '#a8b0bb';
         ctx.font = '10px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
         if (value > 0) {
           ctx.fillText(String(value), x + barWidth / 2, y - 3);
         }
-        ctx.fillStyle = '#d4af37';
+        ctx.fillStyle = '#f0b90b';
       });
 
       ctx.fillRect(padding.left + 8, 10, 10, 10);
-      ctx.fillStyle = '#374151';
+      ctx.fillStyle = '#c9cfd9';
       ctx.font = '12px sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText('Gas充值次数', padding.left + 22, 15);
+      ctx.fillText(t('bsc.chart_legend'), padding.left + 22, 15);
 
-      ctx.fillStyle = '#6b7280';
+      ctx.fillStyle = '#7c8492';
       ctx.font = '11px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
@@ -1460,7 +1701,7 @@
           if (!hit) {
             return;
           }
-          showToast(`${hit.label} Gas充值次数：${hit.value}`);
+          showToast(tf('bsc.chart_point', { label: hit.label, value: hit.value }));
         });
       }
     }
@@ -1468,13 +1709,13 @@
     async function handleRefreshBSCAddress(button) {
       const address = button.dataset.address || '';
       if (!address) {
-        showToast('地址缺失');
+        showToast(t('bsc.address_missing'));
         return;
       }
 
       const originalText = button.textContent;
       button.disabled = true;
-      button.textContent = '更新中...';
+      button.textContent = t('bsc.updating');
 
       try {
         const resp = await fetch('/api/bsc/refresh-address', {
@@ -1484,13 +1725,13 @@
         });
         const data = await resp.json();
         if (!resp.ok || !data.success) {
-          showToast((data && data.message) ? data.message : '更新余额失败');
+          showToast((data && data.message) ? data.message : t('bsc.refresh_failed'));
           return;
         }
-        showToast(data.message || '地址余额更新成功');
+        showToast(data.message || t('bsc.refresh_success'));
         window.setTimeout(() => window.location.reload(), 500);
       } catch (error) {
-        showToast('请求失败，请稍后重试');
+        showToast(t('bsc.request_failed'));
       } finally {
         button.disabled = false;
         button.textContent = originalText;
@@ -1502,16 +1743,16 @@
       if (button && button.disabled) {
         return;
       }
-      const confirmed = await showConfirm('手动全量更新', '确认开始手动全量更新全部 BSC 关注地址余额吗？系统会后台分页执行，20 分钟内不能重复操作。', '确认开始');
+      const confirmed = await showConfirm(t('bsc.manual_refresh'), t('bsc.manual_confirm_msg'), t('bsc.confirm_start'));
       if (!confirmed) {
         return;
       }
 
-      const originalText = button ? button.textContent : '手动全量更新';
+      const originalText = button ? button.textContent : t('bsc.manual_refresh');
       let started = false;
       if (button) {
         button.disabled = true;
-        button.textContent = '启动中...';
+        button.textContent = t('bsc.starting');
       }
 
       try {
@@ -1521,14 +1762,14 @@
         });
         const data = await resp.json();
         if (!resp.ok || !data.success) {
-          showToast((data && data.message) ? data.message : '手动全量更新启动失败');
+          showToast((data && data.message) ? data.message : t('bsc.manual_start_failed'));
           return;
         }
         started = true;
         setManualRefreshButtonState({ manual_running: true, scheduled_running: false });
-        showToast(data.message || '已开始手动全量更新余额');
+        showToast(data.message || t('bsc.manual_started'));
       } catch (error) {
-        showToast('请求失败，请稍后重试');
+        showToast(t('bsc.request_failed'));
       } finally {
         if (button && !started) {
           button.disabled = false;
@@ -1540,18 +1781,18 @@
     async function handleTransferBSCGas(button) {
       const address = button.dataset.address || '';
       if (!address) {
-        showToast('地址缺失');
+        showToast(t('bsc.address_missing'));
         return;
       }
 
-      const confirmed = await showConfirm('转手续费', `确认给地址 ${address} 转 0.001 BNB 手续费吗？`, '确认转账');
+      const confirmed = await showConfirm(t('bsc.transfer_gas'), tf('bsc.transfer_confirm_msg', { address: address }), t('bsc.confirm_transfer'));
       if (!confirmed) {
         return;
       }
 
       const originalText = button.textContent;
       button.disabled = true;
-      button.textContent = '转账中...';
+      button.textContent = t('bsc.transferring');
 
       try {
         const resp = await fetch('/api/bsc/transfer-gas', {
@@ -1561,13 +1802,13 @@
         });
         const data = await resp.json();
         if (!resp.ok || !data.success) {
-          showToast((data && data.message) ? data.message : '转手续费失败');
+          showToast((data && data.message) ? data.message : t('bsc.transfer_failed'));
           return;
         }
-        showToast(data.tx_hash ? `转手续费成功: ${data.tx_hash.slice(0, 12)}...` : '转手续费成功');
+        showToast(data.tx_hash ? tf('bsc.transfer_success_hash', { hash: data.tx_hash.slice(0, 12) }) : t('bsc.transfer_success'));
         window.setTimeout(() => window.location.reload(), 800);
       } catch (error) {
-        showToast('请求失败，请稍后重试');
+        showToast(t('bsc.request_failed'));
       } finally {
         button.disabled = false;
         button.textContent = originalText;
@@ -1577,14 +1818,14 @@
     async function handleBatchRefreshBalance() {
       const addresses = getUniqueSelectedAddresses();
       if (!addresses.length) {
-        showToast('请先勾选地址');
+        showToast(t('bsc.select_first'));
         return;
       }
 
       const confirmed = await showConfirm(
-        '批量更新余额',
-        `确认批量更新当前勾选的 ${addresses.length} 个地址余额吗？`,
-        '确认更新'
+        t('bsc.batch_refresh'),
+        tf('bsc.batch_refresh_confirm', { count: addresses.length }),
+        t('bsc.confirm_update')
       );
       if (!confirmed) {
         return;
@@ -1603,35 +1844,35 @@
 
         const data = await resp.json();
         if (!resp.ok || !data.success) {
-          showToast(data.message || '批量更新余额失败');
+          showToast(data.message || t('bsc.batch_refresh_failed'));
           return;
         }
-        showToast(data.message || '批量更新余额成功');
+        showToast(data.message || t('bsc.batch_refresh_success'));
         setTimeout(() => {
           window.location.reload();
         }, 800);
       } catch (error) {
-        showToast('请求失败，请稍后重试');
+        showToast(t('bsc.request_failed'));
       }
     }
 
     async function handleBatchTransferBSCGas() {
       const addresses = getUniqueSelectedAddresses();
       if (!addresses.length) {
-        showToast('请先勾选地址');
+        showToast(t('bsc.select_first'));
         return;
       }
 
-      const confirmed = await showConfirm('批量转手续费', `确认给当前勾选的 ${addresses.length} 个地址批量转 0.001 BNB 手续费吗？`, '确认批量转账');
+      const confirmed = await showConfirm(t('bsc.batch_transfer'), tf('bsc.batch_transfer_confirm', { count: addresses.length }), t('bsc.confirm_batch_transfer'));
       if (!confirmed) {
         return;
       }
 
       const button = document.getElementById('batchTransferGasBtn');
-      const originalText = button ? button.textContent : '批量转手续费';
+      const originalText = button ? button.textContent : t('bsc.batch_transfer');
       if (button) {
         button.disabled = true;
-        button.textContent = '批量转账中...';
+        button.textContent = t('bsc.batch_transferring');
       }
 
       try {
@@ -1642,15 +1883,15 @@
         });
         const data = await resp.json();
         if (!resp.ok || !data.success) {
-          showToast((data && data.message) ? data.message : '批量转手续费失败');
+          showToast((data && data.message) ? data.message : t('bsc.batch_transfer_failed'));
           return;
         }
-        showToast(data.message || '批量转手续费任务已提交');
+        showToast(data.message || t('bsc.batch_transfer_submitted'));
         if (data.job_id) {
           startBSCTransferGasStatusPolling(data.job_id);
         }
       } catch (error) {
-        showToast('请求失败，请稍后重试');
+        showToast(t('bsc.request_failed'));
       } finally {
         if (button) {
           button.disabled = false;
@@ -1675,7 +1916,7 @@
         });
         const data = await resp.json();
         if (!resp.ok || !data.success) {
-          showToast((data && data.message) ? data.message : '批量转手续费状态查询失败');
+          showToast((data && data.message) ? data.message : t('bsc.status_query_failed'));
           stopBSCTransferGasStatusPolling();
           return;
         }
@@ -1684,9 +1925,9 @@
           const failedCount = Number(data.failed_count || 0);
           const successCount = Number(data.success_count || 0);
           if (failedCount > 0) {
-            showCompletionNotice(`本次共处理 ${successCount + failedCount} 个地址，成功 ${successCount} 个，失败 ${failedCount} 个。`, '批量转手续费已完成');
+            showCompletionNotice(tf('bsc.batch_done_with_failed', { total: successCount + failedCount, success: successCount, failed: failedCount }), t('bsc.batch_done'));
           } else {
-            showCompletionNotice(`本次共成功转出 ${successCount} 个地址的手续费。`, '批量转手续费已完成');
+            showCompletionNotice(tf('bsc.batch_done_all_success', { count: successCount }), t('bsc.batch_done'));
           }
           window.setTimeout(() => window.location.reload(), 1200);
           return;
@@ -1741,7 +1982,7 @@
       selectAll.checked = all.length > 0 && selected.length === all.length;
     }
 
-    async function showConfirm(title, message, okText = '确认') {
+    async function showConfirm(title, message, okText = t('bsc.confirm')) {
       return new Promise((resolve) => {
         const mask = document.getElementById('confirmMask');
         const titleNode = document.getElementById('confirmTitle');
@@ -1798,10 +2039,184 @@
       }
     });
 
-    drawBSCGasChart();
     updateSelectedCount();
     syncSelectAll();
     refreshManualRefreshStatus();
     manualRefreshStatusTimer = window.setInterval(refreshManualRefreshStatus, 5000);
+  </script>
+  <script>
+    var I18N = {
+      "page.title": ["BSC Monitor", "BSC币安链监控平台"],
+      "lang.label": ["Language", "语言"],
+      "bsc.title": ["BSC Monitor", "BSC 币安链监控平台"],
+      "bsc.subtitle_live": ["Live", "实时"],
+      "bsc.subtitle_board": ["Gas Recharge Board", "Gas 充值看板"],
+      "bsc.nav_tron": ["Tron Monitor", "Tron 监控后台"],
+      "bsc.logout": ["Sign out", "退出登录"],
+      "bsc.summary_addresses": ["Watched addresses", "监控地址数"],
+      "bsc.summary_tron_usdt": ["Total USDT on Tron", "Tron 链 USDT 总金额"],
+      "bsc.summary_bsc_usdt": ["Total USDT on BSC", "BSC 链 USDT 总金额"],
+      "bsc.chart_title": ["Daily Gas Recharge Chart", "每日Gas充值柱状图"],
+      "bsc.chart_subtitle": ["X-axis by date, Y-axis by daily successful Gas recharges. Click a bar to view that day's value.", "横轴按日期，纵轴按每日 Gas 充值成功次数统计，点击柱子可查看当天数值。"],
+      "bsc.chart_legend": ["Gas recharges", "Gas充值次数"],
+      "bsc.chart_point": ["{label} Gas recharges: {value}", "{label} Gas充值次数：{value}"],
+      "bsc.page_selected": ["Selected", "当前页已选"],
+      "bsc.page_selected_mid": ["addresses, total", "个地址，共"],
+      "bsc.page_selected_end": ["records", "条记录"],
+      "bsc.filter_tag": ["Tag", "标签"],
+      "bsc.search_ph": ["Enter BSC address fragment to filter", "输入 BSC 地址片段快速过滤"],
+      "bsc.search_btn": ["Search", "检索"],
+      "bsc.manual_refresh": ["Manual Full Refresh", "手动全量更新"],
+      "bsc.manual_running": ["Manual task in progress", "有手动任务执行中"],
+      "bsc.scheduled_running": ["Scheduled task running", "有后台定时任务运行中"],
+      "bsc.batch_refresh": ["Batch Refresh Balances", "批量更新余额"],
+      "bsc.batch_transfer": ["Batch Transfer Gas", "批量转手续费"],
+      "bsc.th_address": ["Address", "地址"],
+      "bsc.th_updated": ["Updated", "更新时间"],
+      "bsc.th_actions": ["Actions", "功能"],
+      "bsc.refresh_balance": ["Refresh Balance", "更新余额"],
+      "bsc.transfer_gas": ["Transfer Gas", "转手续费"],
+      "bsc.mobile_select": ["Select", "选择"],
+      "bsc.empty_no_match": ["No matching BSC address found", "未找到匹配的 BSC 地址"],
+      "bsc.empty_none": ["No BSC watched address", "暂无 BSC 监控地址"],
+      "bsc.pager_page": ["Page", "第"],
+      "bsc.pager_of": ["·", "页，每页"],
+      "bsc.pager_unit": ["per page", "条"],
+      "bsc.prev_page": ["Previous", "上一页"],
+      "bsc.next_page": ["Next", "下一页"],
+      "bsc.confirm_title": ["Confirm", "确认操作"],
+      "bsc.cancel": ["Cancel", "取消"],
+      "bsc.confirm": ["Confirm", "确认"],
+      "bsc.task_complete": ["Task Complete", "任务完成"],
+      "bsc.operation_done": ["Operation Completed", "操作已完成"],
+      "bsc.got_it": ["Got it", "知道了"],
+      "bsc.transfer_records": ["Transfer Records", "流水记录"],
+      "bsc.close": ["Close", "关闭"],
+      "bsc.tab_in": ["In", "转入"],
+      "bsc.tab_out": ["Out", "转出"],
+      "bsc.loading": ["Loading...", "加载中..."],
+      "bsc.empty_record": ["No records", "记录为空"],
+      "bsc.th_time": ["Time", "时间"],
+      "bsc.th_block": ["Block", "区块"],
+      "bsc.th_amount": ["Amount", "金额"],
+      "bsc.th_txhash": ["Tx Hash", "交易哈希"],
+      "bsc.th_status": ["Status", "状态"],
+      "bsc.transfer_in_records": ["Transfer In Records", "转入记录"],
+      "bsc.transfer_out_records": ["Transfer Out Records", "转出记录"],
+      "bsc.transfer_meta": ["Watched address: {address}", "监控地址：{address}"],
+      "bsc.transfer_summary": ["Total {total}, page {page} / {pages}", "共 {total} 条，当前第 {page} / {pages} 页"],
+      "bsc.transfer_pager_info": ["Total {total}, {size} per page", "共 {total} 条，每页 {size} 条"],
+      "bsc.load_transfer_failed": ["Failed to load transfer records", "加载流水失败"],
+      "bsc.load_failed_detail": ["Load failed: {msg}", "加载失败：{msg}"],
+      "bsc.load_failed": ["Load failed", "加载失败"],
+      "bsc.need_address": ["Please enter an address", "请先输入地址"],
+      "bsc.submitting": ["Submitting...", "提交中..."],
+      "bsc.add_failed": ["Add failed", "添加失败"],
+      "bsc.add_success_detail": ["Added {count}, duplicates {dup}, invalid {invalid}", "添加成功 {count} 个，重复 {dup} 个，无效 {invalid} 个"],
+      "bsc.add_success": ["Added successfully", "添加成功"],
+      "bsc.add_address": ["Add address", "添加地址"],
+      "bsc.request_failed": ["Request failed, please try again later", "请求失败，请稍后重试"],
+      "bsc.address_missing": ["Address missing", "地址缺失"],
+      "bsc.updating": ["Updating...", "更新中..."],
+      "bsc.refresh_failed": ["Failed to refresh balance", "更新余额失败"],
+      "bsc.refresh_success": ["Balance updated", "地址余额更新成功"],
+      "bsc.manual_confirm_msg": ["Start a manual full refresh of all BSC watched addresses? The system runs it in the background in pages; it cannot be repeated within 20 minutes.", "确认开始手动全量更新全部 BSC 关注地址余额吗？系统会后台分页执行，20 分钟内不能重复操作。"],
+      "bsc.confirm_start": ["Start", "确认开始"],
+      "bsc.starting": ["Starting...", "启动中..."],
+      "bsc.manual_start_failed": ["Failed to start manual full refresh", "手动全量更新启动失败"],
+      "bsc.manual_started": ["Manual full refresh started", "已开始手动全量更新余额"],
+      "bsc.transfer_confirm_msg": ["Send 0.001 BNB gas fee to {address}?", "确认给地址 {address} 转 0.001 BNB 手续费吗？"],
+      "bsc.confirm_transfer": ["Confirm Transfer", "确认转账"],
+      "bsc.transferring": ["Transferring...", "转账中..."],
+      "bsc.transfer_failed": ["Failed to transfer gas fee", "转手续费失败"],
+      "bsc.transfer_success_hash": ["Gas fee transferred: {hash}...", "转手续费成功: {hash}..."],
+      "bsc.transfer_success": ["Gas fee transferred", "转手续费成功"],
+      "bsc.select_first": ["Please select addresses first", "请先勾选地址"],
+      "bsc.batch_refresh_confirm": ["Refresh balances for the {count} selected addresses?", "确认批量更新当前勾选的 {count} 个地址余额吗？"],
+      "bsc.confirm_update": ["Confirm Update", "确认更新"],
+      "bsc.batch_refresh_failed": ["Failed to batch refresh balances", "批量更新余额失败"],
+      "bsc.batch_refresh_success": ["Balances updated", "批量更新余额成功"],
+      "bsc.batch_transfer_confirm": ["Batch transfer 0.001 BNB gas fee to the {count} selected addresses?", "确认给当前勾选的 {count} 个地址批量转 0.001 BNB 手续费吗？"],
+      "bsc.confirm_batch_transfer": ["Confirm Batch Transfer", "确认批量转账"],
+      "bsc.batch_transferring": ["Batch transferring...", "批量转账中..."],
+      "bsc.batch_transfer_failed": ["Failed to batch transfer gas fee", "批量转手续费失败"],
+      "bsc.batch_transfer_submitted": ["Batch gas transfer task submitted", "批量转手续费任务已提交"],
+      "bsc.status_query_failed": ["Failed to query batch transfer status", "批量转手续费状态查询失败"],
+      "bsc.batch_done": ["Batch gas transfer completed", "批量转手续费已完成"],
+      "bsc.batch_done_with_failed": ["Processed {total} addresses: {success} succeeded, {failed} failed.", "本次共处理 {total} 个地址，成功 {success} 个，失败 {failed} 个。"],
+      "bsc.batch_done_all_success": ["Successfully transferred gas fees to {count} addresses.", "本次共成功转出 {count} 个地址的手续费。"]
+    };
+
+    var lang = window.__LANG === 'zh' ? 'zh' : 'en';
+
+    function t(k) {
+      var e = I18N[k];
+      return e ? (lang === 'zh' ? e[1] : e[0]) : k;
+    }
+
+    function tf(k, map) {
+      var s = t(k);
+      for (var p in map) {
+        if (Object.prototype.hasOwnProperty.call(map, p)) {
+          s = s.split('{' + p + '}').join(map[p]);
+        }
+      }
+      return s;
+    }
+
+    function applyLang() {
+      document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      document.documentElement.setAttribute('data-lang', lang);
+      document.title = t('page.title');
+      document.querySelectorAll('[data-i18n]').forEach(function (el) {
+        el.textContent = t(el.getAttribute('data-i18n'));
+      });
+      document.querySelectorAll('[data-i18n-ph]').forEach(function (el) {
+        el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph')));
+      });
+      document.querySelectorAll('[data-i18n-title]').forEach(function (el) {
+        el.setAttribute('title', t(el.getAttribute('data-i18n-title')));
+      });
+      document.querySelectorAll('[data-i18n-aria]').forEach(function (el) {
+        el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
+      });
+      document.querySelectorAll('.lang-switch button').forEach(function (btn) {
+        var active = btn.getAttribute('data-lang') === lang;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
+
+    function setLang(next) {
+      lang = next === 'zh' ? 'zh' : 'en';
+      window.__LANG = lang;
+      try { localStorage.setItem('tronsight_lang', lang); } catch (e) {}
+      applyLang();
+      document.dispatchEvent(new CustomEvent('langchange', { detail: { lang: lang } }));
+    }
+
+    document.querySelectorAll('.lang-switch button').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setLang(btn.getAttribute('data-lang'));
+      });
+    });
+
+    document.addEventListener('langchange', function () {
+      if (typeof drawBSCGasChart === 'function') {
+        drawBSCGasChart();
+      }
+      if (typeof refreshManualRefreshStatus === 'function') {
+        refreshManualRefreshStatus();
+      }
+      var mask = document.getElementById('transferMask');
+      if (mask && mask.classList.contains('show') && typeof loadTransferPage === 'function') {
+        loadTransferPage();
+      }
+    });
+
+    applyLang();
+    if (typeof drawBSCGasChart === 'function') {
+      drawBSCGasChart();
+    }
   </script>
 </html>

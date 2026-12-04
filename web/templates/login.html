@@ -1,234 +1,474 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>登录 - Tron 监控后台</title>
+  <title>Sign in · TronSight</title>
+  <script>
+    (function(){
+      try{
+        var q = null;
+        try { q = new URLSearchParams(location.search).get('lang'); } catch(e) {}
+        var s = null;
+        try { s = localStorage.getItem('tronsight_lang'); } catch(e) {}
+        var lang = (q === 'zh' || q === 'en') ? q : (s === 'zh' || s === 'en') ? s : 'en';
+        if (q === 'zh' || q === 'en') { try { localStorage.setItem('tronsight_lang', q); } catch(e) {} }
+        window.__LANG = lang;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+        document.documentElement.setAttribute('data-lang', lang);
+        document.title = lang === 'zh' ? '登录 · TronSight' : 'Sign in · TronSight';
+      }catch(e){}
+    })();
+  </script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <style>
-    :root {
-      --bg: radial-gradient(circle at top, #1e1633 0%, #090b14 42%, #05070d 100%);
-      --card: rgba(10, 14, 27, 0.82);
-      --text: #f5f7ff;
-      --subtext: #98a5c4;
-      --line: rgba(100, 116, 139, 0.32);
-      --blue: linear-gradient(90deg, #ff2ea6 0%, #17f1ff 100%);
-      --shadow: 0 20px 60px rgba(0, 0, 0, 0.42);
-      --radius: 22px;
+    :root{
+      font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,-apple-system,BlinkMacSystemFont,sans-serif;
+      color:var(--app-text);
+      background:var(--app-bg);
+      --app-bg:#f4f6fa;
+      --app-surface:#ffffff;
+      --app-surface-soft:#f8fafc;
+      --app-border:#e8edf5;
+      --app-text:#101828;
+      --app-text-soft:#344054;
+      --app-muted:#667085;
+      --app-muted-light:#98a2b3;
+      --app-primary:#4f7cff;
+      --app-primary-strong:#3158d4;
+      --app-shadow:0 10px 30px rgba(16,24,40,.04);
+      --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,"JetBrains Mono",monospace;
     }
 
-    * {
-      box-sizing: border-box;
+    *{box-sizing:border-box}
+    body{background:var(--app-bg);margin:0;-webkit-font-smoothing:antialiased}
+
+    .login-page{
+      --eye-x:0px;--eye-y:0px;
+      --eye-x-170:0px;--eye-y-140:0px;
+      --eye-x-150:0px;--eye-y-120:0px;
+      --eye-x-130:0px;
+      --eye-x-120:0px;--eye-y-110:0px;
+      --body-skew:0deg;--body-skew-strong:0deg;--body-skew-mid:0deg;--body-skew-soft:0deg;
+      --body-skew-account-dark:9deg;
+      background:var(--app-surface);
+      color:var(--app-text);
+      display:grid;
+      grid-template-columns:minmax(480px,1fr) minmax(420px,1fr);
+      min-height:100vh;
+      overflow:hidden;
     }
 
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px 14px;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    /* ================= Left · character pane ================= */
+    .character-pane{
+      background:radial-gradient(circle at 72% 24%,rgba(122,162,255,.28),transparent 32%),linear-gradient(135deg,#1e293b,#334155 48%,#172033);
+      color:#fff;
+      display:flex;
+      flex-direction:column;
+      justify-content:space-between;
+      min-height:100vh;
+      overflow:hidden;
+      padding:48px;
+      position:relative;
+    }
+    .character-pane:before{
+      background-image:linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);
+      background-size:22px 22px;
+      content:"";
+      inset:0;
+      position:absolute;
+    }
+    .brand-mark,.pane-links,.character-scene{position:relative;z-index:1}
+
+    .brand-mark,.mobile-brand{align-items:center;display:flex;gap:10px;font-size:18px;font-weight:700}
+    .brand-mark svg,.mobile-brand svg{border-radius:8px;display:block;height:34px;width:34px}
+    .brand-mark strong{letter-spacing:.01em}
+
+    .character-scene{height:420px;margin:0 auto;max-width:560px;position:relative;width:100%}
+    .character{bottom:0;position:absolute;transform-origin:bottom center;transition:height .65s ease,transform .65s ease}
+    .character-purple{background:linear-gradient(180deg,#4f7cff,#3158d4);border-radius:10px 10px 0 0;height:400px;left:70px;transform:skew(var(--body-skew));width:180px;z-index:1}
+    .character-dark{background:#111827;border-radius:8px 8px 0 0;height:310px;left:242px;transform:skew(var(--body-skew-strong));width:120px;z-index:2}
+    .character-coral{background:linear-gradient(180deg,#7dd3fc,#38bdf8);border-radius:120px 120px 0 0;height:200px;left:0;transform:skew(var(--body-skew-soft));width:240px;z-index:3}
+    .character-lime{background:linear-gradient(180deg,#c4d7ff,#8fb3ff);border-radius:70px 70px 0 0;height:230px;left:312px;transform:skew(var(--body-skew-mid));width:140px;z-index:4}
+
+    .eyes,.dot-eyes{display:flex;position:absolute;transition:left .65s ease,top .65s ease,transform .65s ease}
+    .eyes{gap:28px}
+    .eyes-purple{left:calc(45px + var(--eye-x-170));top:calc(40px + var(--eye-y-140))}
+    .eyes-dark{gap:22px;left:calc(26px + var(--eye-x-150));top:calc(32px + var(--eye-y-120))}
+    .eye{align-items:center;animation:blink 6s infinite;background:#fff;border-radius:999px;display:flex;height:18px;justify-content:center;overflow:hidden;transition:height .16s ease;width:18px}
+    .eyes-dark .eye{animation-delay:1.8s;height:16px;width:16px}
+    .eye b{background:#2d2d2d;border-radius:999px;display:block;height:7px;transform:translate(var(--eye-x),var(--eye-y));transition:transform .1s ease-out;width:7px}
+    .eyes-dark .eye b{height:6px;width:6px}
+    .dot-eyes{gap:26px}
+    .dot-eyes i{background:#172033;border-radius:999px;display:block;height:12px;transform:translate(var(--eye-x),var(--eye-y));transition:transform .1s ease-out;width:12px}
+    .eyes-coral{left:calc(82px + var(--eye-x-130));top:calc(90px + var(--eye-y-120))}
+    .eyes-lime{gap:22px;left:calc(52px + var(--eye-x-120));top:calc(40px + var(--eye-y-110))}
+    .mouth{background:#172033;border-radius:999px;height:4px;left:calc(40px + var(--eye-x-120));position:absolute;top:calc(88px + var(--eye-y-110));transition:left .65s ease,top .65s ease;width:80px}
+    @keyframes blink{0%,46%,50%,to{transform:scaleY(1)}48%{transform:scaleY(.14)}}
+
+    /* reactions on the account / password fields */
+    .is-account .character-purple{transform:skew(calc(var(--body-skew) - 8deg)) translate(22px)}
+    .is-account .character-dark{transform:skew(var(--body-skew-account-dark)) translate(16px)}
+    .is-password.has-password .character-purple{height:438px;transform:skew(-12deg) translate(44px)}
+    .is-password.has-password .character-dark{transform:skew(5deg)}
+    .is-password.has-password .eyes-purple{left:22px;top:36px}
+    .is-password.has-password .eyes-dark{left:12px;top:28px}
+    .is-password.has-password .dot-eyes i,.is-password.has-password .eye b{transform:translate(-4px,-4px)}
+    .is-password.has-password .mouth{left:18px}
+
+    .pane-links{color:#ffffffb8;display:flex;font-size:14px;gap:28px}
+    .pane-links a{color:inherit;text-decoration:none}
+    .pane-links a:hover{color:#fff}
+
+    /* ================= Right · form pane ================= */
+    .form-pane{
+      align-items:center;
+      background:linear-gradient(180deg,color-mix(in srgb,var(--app-surface) 96%,var(--app-primary) 4%),var(--app-surface));
+      display:flex;
+      justify-content:center;
+      padding:42px;
     }
 
-    .shell {
-      width: 100%;
-      max-width: 420px;
+    .mobile-brand{color:var(--app-text);display:none;justify-content:center;margin-bottom:40px}
+
+    .auth-panel{max-width:420px;width:100%}
+    .heading{margin-bottom:36px;text-align:center}
+    .heading h1{font-size:32px;line-height:1.15;margin:0 0 10px;letter-spacing:-.01em}
+    .heading p{color:var(--app-muted);margin:0;font-size:14px}
+
+    .field{margin-bottom:16px}
+    .field label{display:block;margin:0 0 8px 4px;font-size:13px;font-weight:600;color:var(--app-text-soft)}
+
+    .control{
+      width:100%;
+      font:inherit;
+      font-size:15px;
+      color:var(--app-text);
+      background:var(--app-surface);
+      border:1px solid var(--app-border);
+      border-radius:999px;
+      min-height:48px;
+      padding:0 16px;
+      outline:none;
+      transition:box-shadow .2s ease,transform .2s ease,border-color .2s ease;
+    }
+    .control::placeholder{color:var(--app-muted-light)}
+    .control:focus{border-color:var(--app-primary);box-shadow:0 0 0 1px var(--app-primary) inset,0 10px 24px rgba(79,124,255,.12);transform:translateY(-1px)}
+
+    .captcha-row{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) 132px;width:100%}
+    .captcha-chip{
+      align-items:center;
+      background:var(--app-surface-soft);
+      border:1px solid var(--app-border);
+      border-radius:999px;
+      color:var(--app-text);
+      display:flex;
+      font-family:var(--mono);
+      font-size:15px;
+      font-variant-numeric:tabular-nums;
+      font-weight:600;
+      height:48px;
+      justify-content:center;
+      letter-spacing:.02em;
+      white-space:nowrap;
+      user-select:none;
     }
 
-    .brand {
-      text-align: center;
-      margin-bottom: 16px;
-      padding: 18px 18px 14px;
-      border-radius: 24px;
-      background: linear-gradient(135deg, rgba(20, 24, 40, 0.92), rgba(8, 12, 24, 0.84));
-      border: 1px solid rgba(105, 120, 255, 0.18);
-      box-shadow: 0 0 0 1px rgba(255, 0, 153, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 0 24px rgba(23, 241, 255, 0.08);
+    .error{
+      margin-bottom:18px;
+      padding:11px 16px;
+      border-radius:14px;
+      background:#fef2f4;
+      border:1px solid rgba(190,18,60,.18);
+      color:#be123c;
+      font-size:13px;
+      line-height:1.5;
     }
 
-    .brand-logo {
-      width: 72px;
-      height: 72px;
-      display: block;
-      margin: 0 auto 12px;
-      border-radius: 20px;
-      object-fit: cover;
-      box-shadow: 0 0 0 1px rgba(255, 0, 153, 0.25), 0 0 24px rgba(0, 245, 255, 0.3), 0 0 42px rgba(255, 0, 153, 0.18), 0 16px 36px rgba(0, 0, 0, 0.28);
-      background: #0b1120;
+    .submit{
+      align-items:center;
+      background:linear-gradient(180deg,#5b86ff,#4f7cff);
+      border:1px solid transparent;
+      border-radius:999px;
+      color:#fff;
+      cursor:pointer;
+      display:flex;
+      font:inherit;
+      font-size:15px;
+      font-weight:600;
+      height:48px;
+      justify-content:center;
+      margin-top:8px;
+      overflow:hidden;
+      position:relative;
+      transition:filter .18s ease,transform .12s ease,box-shadow .18s ease;
+      width:100%;
+    }
+    .submit:hover{filter:brightness(1.04);box-shadow:0 12px 26px rgba(79,124,255,.26)}
+    .submit:active{transform:translateY(1px)}
+    .submit span{display:inline-block;transition:transform .24s ease}
+    .submit:hover span{transform:translateX(4px)}
+
+    /* ================= Language switch ================= */
+    .lang-switch{
+      position:fixed;
+      top:20px;
+      right:20px;
+      z-index:60;
+      display:inline-flex;
+      align-items:center;
+      gap:2px;
+      padding:2px;
+      border:1px solid var(--app-border);
+      border-radius:999px;
+      background:var(--app-surface);
+      box-shadow:var(--app-shadow);
+    }
+    .lang-switch button{
+      appearance:none;
+      border:0;
+      background:transparent;
+      color:var(--app-muted);
+      font-family:inherit;
+      font-size:13px;
+      font-weight:600;
+      line-height:1;
+      height:32px;
+      min-width:40px;
+      padding:0 12px;
+      border-radius:999px;
+      cursor:pointer;
+      transition:background-color .16s ease,color .16s ease;
+    }
+    .lang-switch button:hover{color:var(--app-text)}
+    .lang-switch button.active{background:var(--app-primary);color:#fff}
+
+    /* ================= Responsive ================= */
+    @media (max-width:900px){
+      .login-page{grid-template-columns:1fr;grid-template-rows:264px auto;min-height:100vh;overflow-x:hidden;overflow-y:auto}
+      .character-pane{display:flex;justify-content:flex-start;min-height:264px;padding:24px 24px 0}
+      .form-pane{align-items:flex-start;min-height:auto;padding:28px 22px 36px}
+      .mobile-brand{display:flex}
+      .brand-mark{justify-content:center}
+      .character-scene{height:420px;left:50%;margin:-146px 0 0;min-width:560px;transform:translate(-50%) scale(.62);transform-origin:bottom center;width:560px}
+      .pane-links{display:none}
+      .auth-panel{margin:0 auto}
+      .heading{margin-bottom:22px}
     }
 
-    .brand-title {
-      margin: 0 0 8px;
-      font-size: 30px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      text-shadow: -1px 0 rgba(255, 46, 166, 0.72), 1px 0 rgba(23, 241, 255, 0.72), 0 0 18px rgba(23, 241, 255, 0.18);
-    }
-
-    .brand-subtitle {
-      margin: 0;
-      color: var(--subtext);
-      font-size: 14px;
-      line-height: 1.5;
-    }
-
-    .card {
-      background: var(--card);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 22px;
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(100, 116, 139, 0.18);
-    }
-
-    .group {
-      margin-bottom: 14px;
-    }
-
-    label {
-      display: block;
-      margin-bottom: 8px;
-      font-size: 14px;
-      font-weight: 600;
-    }
-
-    input {
-      width: 100%;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 14px 16px;
-      font-size: 16px;
-      background: rgba(7, 10, 20, 0.9);
-      color: var(--text);
-      outline: none;
-    }
-
-    input:focus {
-      border-color: rgba(23, 241, 255, 0.45);
-      box-shadow: 0 0 0 4px rgba(23, 241, 255, 0.08);
-    }
-
-    .captcha-box {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 12px 14px;
-      border-radius: 14px;
-      background: rgba(7, 10, 20, 0.72);
-      border: 1px solid rgba(100, 116, 139, 0.22);
-      margin-bottom: 8px;
-    }
-
-    .captcha-label {
-      color: var(--subtext);
-      font-size: 13px;
-    }
-
-    .captcha-value {
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: 0.5px;
-    }
-
-    .error {
-      margin-bottom: 14px;
-      padding: 12px 14px;
-      background: #fef2f2;
-      color: #b91c1c;
-      border-radius: 14px;
-      font-size: 13px;
-      line-height: 1.5;
-    }
-
-    .submit-btn {
-      width: 100%;
-      border: 0;
-      border-radius: 14px;
-      background: var(--blue);
-      color: #fff;
-      padding: 14px 16px;
-      font-size: 16px;
-      font-weight: 600;
-      cursor: pointer;
-      box-shadow: 0 0 18px rgba(255, 46, 166, 0.18);
-    }
-
-    .tips {
-      margin-top: 14px;
-      color: var(--subtext);
-      font-size: 12px;
-      line-height: 1.6;
-      text-align: center;
-    }
-
-    @media (max-width: 480px) {
-      body {
-        align-items: stretch;
-      }
-
-      .shell {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-      }
-
-      .brand-title {
-        font-size: 26px;
-      }
-
-      .card {
-        padding: 18px;
-      }
+    @media (max-width:560px){
+      .login-page{grid-template-rows:206px auto}
+      .character-pane{min-height:206px;padding:18px 18px 0}
+      .brand-mark{font-size:16px}
+      .brand-mark svg{height:30px;width:30px}
+      .character-scene{margin-top:-194px;transform:translate(-50%) scale(.4)}
+      .form-pane{padding:22px 18px 32px}
+      .heading{margin-bottom:22px}
+      .heading h1{font-size:26px}
+      .captcha-row{grid-template-columns:1fr}
+      .captcha-chip{width:100%}
     }
   </style>
 </head>
 <body>
-  <div class="shell">
-    <div class="brand">
-      <img
-        class="brand-logo"
-        src="https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=dark%20cyberpunk%20nightclub%20logo%2C%20glowing%20wireframe%20hexagon%20blockchain%20symbol%2C%20neon%20magenta%20and%20cyan%20glitch%20effect%2C%20black%20background%2C%20sharp%20futuristic%20lines%2C%20punk%20tech%20branding%2C%20clean%20centered%20icon%2C%20no%20text%2C%20bold%20high%20contrast&image_size=square_hd"
-        alt="TronSight Logo">
-      <h1 class="brand-title">Tron 监控后台</h1>
-      <p class="brand-subtitle">请输入账号、密码和验证码后登录</p>
-    </div>
-
-    <div class="card">
-      {{ if .Error }}
-      <div class="error">{{ .Error }}</div>
-      {{ end }}
-
-      <form method="post" action="/login">
-        <input name="captcha_token" type="hidden" value="{{ .CaptchaToken }}">
-
-        <div class="group">
-          <label for="username">账号</label>
-          <input id="username" name="username" type="text" autocomplete="username" required>
-        </div>
-
-        <div class="group">
-          <label for="password">密码</label>
-          <input id="password" name="password" type="password" autocomplete="current-password" required>
-        </div>
-
-        <div class="group">
-          <label for="captcha">验证码</label>
-          <div class="captcha-box">
-            <div class="captcha-label">请计算</div>
-            <div class="captcha-value">{{ .CaptchaQuestion }}</div>
-          </div>
-          <input id="captcha" name="captcha" type="text" inputmode="numeric" autocomplete="off" required>
-        </div>
-
-        <button class="submit-btn" type="submit">登录</button>
-      </form>
-
-      <div class="tips">后台为响应式 H5 布局，支持手机浏览器访问。</div>
-    </div>
+  <div class="lang-switch" role="group" data-i18n-aria="lang.label" aria-label="语言">
+    <button type="button" data-lang="zh">中</button>
+    <button type="button" data-lang="en">EN</button>
   </div>
+  <main class="login-page">
+    <section class="character-pane" aria-hidden="true">
+      <div class="brand-mark">
+        <svg viewBox="0 0 40 40" width="34" height="34" role="img">
+          <defs>
+            <linearGradient id="tg" x1="6" y1="4" x2="34" y2="36" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#5c8dff"/>
+              <stop offset="1" stop-color="#28e0b2"/>
+            </linearGradient>
+          </defs>
+          <rect width="40" height="40" rx="9" fill="#07111f"/>
+          <rect x="2.5" y="2.5" width="35" height="35" rx="7.5" fill="none" stroke="url(#tg)" stroke-width="1.1" opacity=".5"/>
+          <path d="M20 8.5 29.5 14v11L20 30.5 10.5 25V14Z" fill="none" stroke="url(#tg)" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="20" cy="19.5" r="3" fill="url(#tg)"/>
+        </svg>
+        <strong>TronSight</strong>
+      </div>
+
+      <div class="character-scene">
+        <div class="character character-purple">
+          <div class="eyes eyes-purple"><i class="eye"><b></b></i><i class="eye"><b></b></i></div>
+        </div>
+        <div class="character character-dark">
+          <div class="eyes eyes-dark"><i class="eye"><b></b></i><i class="eye"><b></b></i></div>
+        </div>
+        <div class="character character-coral">
+          <div class="dot-eyes eyes-coral"><i></i><i></i></div>
+        </div>
+        <div class="character character-lime">
+          <div class="dot-eyes eyes-lime"><i></i><i></i></div>
+          <span class="mouth"></span>
+        </div>
+      </div>
+
+      <div class="pane-links">
+        <a href="/privacy" data-i18n="login.privacy">隐私政策</a>
+        <a href="/terms" data-i18n="login.terms">服务条款</a>
+      </div>
+    </section>
+
+    <section class="form-pane">
+      <div class="mobile-brand">
+        <svg viewBox="0 0 40 40" width="34" height="34" role="img">
+          <defs>
+            <linearGradient id="tgm" x1="6" y1="4" x2="34" y2="36" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#5c8dff"/>
+              <stop offset="1" stop-color="#28e0b2"/>
+            </linearGradient>
+          </defs>
+          <rect width="40" height="40" rx="9" fill="#07111f"/>
+          <path d="M20 8.5 29.5 14v11L20 30.5 10.5 25V14Z" fill="none" stroke="url(#tgm)" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="20" cy="19.5" r="3" fill="url(#tgm)"/>
+        </svg>
+        <strong>TronSight</strong>
+      </div>
+
+      <div class="auth-panel">
+        <div class="heading">
+          <h1 data-i18n="login.welcome">欢迎回来！</h1>
+          <p data-i18n="login.subtitle">登录 TronSight 链上监控控制台</p>
+        </div>
+
+        {{ if .Error }}
+        <div class="error" data-i18n-raw>{{ .Error }}</div>
+        {{ end }}
+
+        <form method="post" action="/login">
+          <input name="captcha_token" type="hidden" value="{{ .CaptchaToken }}">
+
+          <div class="field">
+            <label for="username" data-i18n="login.account">账号</label>
+            <input class="control" id="username" name="username" type="text" autocomplete="username" data-i18n-ph="login.account_ph" placeholder="请输入账号" required>
+          </div>
+
+          <div class="field">
+            <label for="password" data-i18n="login.password">密码</label>
+            <input class="control" id="password" name="password" type="password" autocomplete="current-password" data-i18n-ph="login.password_ph" placeholder="请输入密码" required>
+          </div>
+
+          <div class="field">
+            <label for="captcha" data-i18n="login.captcha">验证码</label>
+            <div class="captcha-row">
+              <input class="control" id="captcha" name="captcha" type="text" inputmode="numeric" autocomplete="off" data-i18n-ph="login.captcha_ph" placeholder="计算结果" required>
+              <span class="captcha-chip">{{ .CaptchaQuestion }}</span>
+            </div>
+          </div>
+
+          <button class="submit" type="submit"><span data-i18n="login.submit">登录</span></button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function(){
+      var page = document.querySelector('.login-page');
+      if(!page) return;
+
+      var watchers = [
+        {el: document.querySelector('.character-purple'), vx:'--eye-x-170', vy:'--eye-y-140'},
+        {el: document.querySelector('.character-dark'),   vx:'--eye-x-150', vy:'--eye-y-120'},
+        {el: document.querySelector('.character-coral'),  vx:'--eye-x-130', vy:'--eye-y-120'},
+        {el: document.querySelector('.character-lime'),   vx:'--eye-x-120', vy:'--eye-y-110'}
+      ].filter(function(w){ return w.el; });
+
+      function clamp(v, min, max){ return Math.max(min, Math.min(max, v)); }
+
+      function onMove(e){
+        var mx = e.clientX, my = e.clientY;
+        watchers.forEach(function(w){
+          var r = w.el.getBoundingClientRect();
+          var cx = r.left + r.width / 2;
+          var cy = r.top + r.height * 0.18;
+          page.style.setProperty(w.vx, clamp((mx - cx) / 22, -6, 6).toFixed(2) + 'px');
+          page.style.setProperty(w.vy, clamp((my - cy) / 22, -6, 6).toFixed(2) + 'px');
+        });
+        var gx = clamp((mx - window.innerWidth / 2) / 60, -4, 4);
+        var gy = clamp((my - window.innerHeight / 2) / 60, -4, 4);
+        page.style.setProperty('--eye-x', gx.toFixed(2) + 'px');
+        page.style.setProperty('--eye-y', gy.toFixed(2) + 'px');
+      }
+      window.addEventListener('mousemove', onMove);
+
+      var username = document.getElementById('username');
+      var password = document.getElementById('password');
+
+      if(username){
+        username.addEventListener('focus', function(){ page.classList.add('is-account'); });
+        username.addEventListener('blur',  function(){ page.classList.remove('is-account'); });
+      }
+      if(password){
+        password.addEventListener('focus', function(){ page.classList.add('is-password'); });
+        password.addEventListener('blur',  function(){ page.classList.remove('is-password'); });
+        password.addEventListener('input', function(){
+          page.classList.toggle('has-password', password.value.length > 0);
+        });
+      }
+    })();
+  </script>
+
+  <script>
+    (function(){
+      var I18N = {
+        "page.title": ["Sign in · TronSight", "登录 · TronSight"],
+        "lang.label": ["Language", "语言"],
+        "login.privacy": ["Privacy Policy", "隐私政策"],
+        "login.terms": ["Terms of Service", "服务条款"],
+        "login.welcome": ["Welcome back!", "欢迎回来！"],
+        "login.subtitle": ["Sign in to the TronSight on-chain monitoring console", "登录 TronSight 链上监控控制台"],
+        "login.account": ["Account", "账号"],
+        "login.account_ph": ["Enter your account", "请输入账号"],
+        "login.password": ["Password", "密码"],
+        "login.password_ph": ["Enter your password", "请输入密码"],
+        "login.captcha": ["Verification code", "验证码"],
+        "login.captcha_ph": ["Result", "计算结果"],
+        "login.submit": ["Sign in", "登录"]
+      };
+      var RAW = {
+        "验证码错误": ["Incorrect verification code", "验证码错误"],
+        "账号或密码错误": ["Incorrect account or password", "账号或密码错误"]
+      };
+
+      var lang = window.__LANG === 'zh' ? 'zh' : 'en';
+      function t(k){ var e = I18N[k]; return e ? (lang === 'zh' ? e[1] : e[0]) : k; }
+      function raw(s){ var e = RAW[s]; return e ? (lang === 'zh' ? e[1] : e[0]) : s; }
+
+      function applyLang(){
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+        document.documentElement.setAttribute('data-lang', lang);
+        document.title = t('page.title');
+        document.querySelectorAll('[data-i18n]').forEach(function(el){ el.textContent = t(el.getAttribute('data-i18n')); });
+        document.querySelectorAll('[data-i18n-ph]').forEach(function(el){ el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph'))); });
+        document.querySelectorAll('[data-i18n-title]').forEach(function(el){ el.setAttribute('title', t(el.getAttribute('data-i18n-title'))); });
+        document.querySelectorAll('[data-i18n-aria]').forEach(function(el){ el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
+        document.querySelectorAll('[data-i18n-raw]').forEach(function(el){ el.textContent = raw(el.textContent.trim()); });
+        document.querySelectorAll('.lang-switch button').forEach(function(b){
+          var on = b.getAttribute('data-lang') === lang;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+
+      function setLang(next){
+        lang = next === 'zh' ? 'zh' : 'en';
+        try { localStorage.setItem('tronsight_lang', lang); } catch(e) {}
+        applyLang();
+        document.dispatchEvent(new CustomEvent('langchange', { detail: { lang: lang } }));
+      }
+
+      document.querySelectorAll('.lang-switch button').forEach(function(b){
+        b.addEventListener('click', function(){ setLang(b.getAttribute('data-lang')); });
+      });
+      applyLang();
+    })();
+  </script>
 </body>
 </html>

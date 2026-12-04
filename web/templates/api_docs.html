@@ -1,9 +1,25 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>API 文档 - Tron 监控后台</title>
+  <script>
+  (function(){
+    try{
+      var q = null;
+      try { q = new URLSearchParams(location.search).get('lang'); } catch(e) {}
+      var s = null;
+      try { s = localStorage.getItem('tronsight_lang'); } catch(e) {}
+      var lang = (q === 'zh' || q === 'en') ? q : (s === 'zh' || s === 'en') ? s : 'en';
+      if (q === 'zh' || q === 'en') { try { localStorage.setItem('tronsight_lang', q); } catch(e) {} }
+      window.__LANG = lang;
+      document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      document.documentElement.setAttribute('data-lang', lang);
+      document.title = lang === 'zh' ? 'API 文档 - Tron 监控后台' : 'API Docs - Tron Monitor';
+    }catch(e){}
+  })();
+  </script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <style>
     :root {
@@ -184,45 +200,54 @@
         font-size: 24px;
       }
     }
+
+    .lang-switch{display:inline-flex;align-items:center;height:36px;padding:2px;gap:2px;border:1px solid var(--line);border-radius:12px;background:var(--card);}
+    .lang-switch button{appearance:none;border:0;background:transparent;color:var(--subtext);font-family:inherit;font-size:12.5px;line-height:1;height:30px;min-width:34px;padding:0 8px;border-radius:9px;cursor:pointer;transition:background-color .14s ease,color .14s ease;}
+    .lang-switch button:hover{color:var(--text);}
+    .lang-switch button.active{background:var(--green-soft);color:var(--green);font-weight:600;}
   </style>
 </head>
 <body>
   <div class="page">
     <div class="topbar">
       <div>
-        <h1 class="title">API 文档</h1>
-        <p class="subtitle">这是一个内置的 Swagger 风格页面，用于查看当前对外接口、鉴权方式和请求示例。</p>
+        <h1 class="title" data-i18n="docs.title">API 文档</h1>
+        <p class="subtitle" data-i18n="docs.subtitle">这是一个内置的 Swagger 风格页面，用于查看当前对外接口、鉴权方式和请求示例。</p>
       </div>
       <div class="nav">
-        <a href="/">返回后台</a>
-        <a href="/docs">刷新文档</a>
+        <div class="lang-switch" role="group" data-i18n-aria="lang.label" aria-label="语言">
+          <button type="button" data-lang="zh">中</button>
+          <button type="button" data-lang="en">EN</button>
+        </div>
+        <a href="/" data-i18n="nav.back">返回后台</a>
+        <a href="/docs" data-i18n="nav.refresh">刷新文档</a>
       </div>
     </div>
 
     <div class="card">
-      <h2 class="section-title">基础信息</h2>
+      <h2 class="section-title" data-i18n="docs.section_basic">基础信息</h2>
       <div class="grid">
         <div>
-          <div class="label">服务地址</div>
+          <div class="label" data-i18n="docs.label_server_addr">服务地址</div>
           <div class="text">
             <code>{{ .HTTPURL }}</code><br>
             <code>{{ .HTTPSURL }}</code><br>
-            当前访问：<code>{{ .BaseURL }}</code>
+            <span data-i18n="docs.current_access">当前访问：</span><code>{{ .BaseURL }}</code>
           </div>
         </div>
         <div>
-          <div class="label">鉴权方式</div>
+          <div class="label" data-i18n="docs.label_auth">鉴权方式</div>
           <div class="text">
-            请求头 <code>X-API-Key</code><br>
-            或 <code>Authorization: Bearer &lt;api_key&gt;</code>
+            <span data-i18n="docs.auth_header_prefix">请求头 </span><code>X-API-Key</code><br>
+            <span data-i18n="docs.auth_or">或 </span><code>Authorization: Bearer &lt;api_key&gt;</code>
           </div>
         </div>
       </div>
       <div class="text" style="margin-top: 12px; color: var(--subtext);">
-        如果服务前面挂了反向代理或证书，接口可通过 <code>https</code> 协议访问。
+        <span data-i18n="docs.proxy_prefix">如果服务前面挂了反向代理或证书，接口可通过 </span><code>https</code><span data-i18n="docs.proxy_suffix"> 协议访问。</span>
       </div>
       <div class="download-row">
-        <a class="download-link" href="/openapi.json" target="_blank">查看 OpenAPI JSON</a>
+        <a class="download-link" href="/openapi.json" target="_blank" data-i18n="docs.openapi_json">查看 OpenAPI JSON</a>
       </div>
     </div>
 
@@ -231,21 +256,20 @@
         <span class="method">POST</span>
         <span class="path">/api/tron/watch-addresses</span>
       </div>
-      <h2 class="section-title">新增 Tron 监控地址</h2>
+      <h2 class="section-title" data-i18n="docs.section_add_tron">新增 Tron 监控地址</h2>
       <div class="text" style="margin-bottom: 14px;">
-        支持单个地址或批量地址写入。地址必须是合法的 TRON Base58 地址，即 <code>T</code> 开头。
-        已存在的地址不会重复插入，只会在服务日志中记录为重复地址。
+        <span data-i18n="docs.add_tron_prefix">支持单个地址或批量地址写入。地址必须是合法的 TRON Base58 地址，即 </span><code>T</code><span data-i18n="docs.add_tron_suffix"> 开头。已存在的地址不会重复插入，只会在服务日志中记录为重复地址。</span>
       </div>
 
       <div class="grid">
         <div>
-          <div class="label">请求体</div>
+          <div class="label" data-i18n="docs.label_request_body">请求体</div>
           <pre><code>{
   "address": "TXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
 }</code></pre>
         </div>
         <div>
-          <div class="label">批量请求体</div>
+          <div class="label" data-i18n="docs.label_batch_request_body">批量请求体</div>
           <pre><code>{
   "addresses": [
     "TXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
@@ -257,20 +281,20 @@
     </div>
 
     <div class="card">
-      <h2 class="section-title">请求说明</h2>
+      <h2 class="section-title" data-i18n="docs.section_request_notes">请求说明</h2>
       <ul class="list">
-        <li>只支持 <code>POST</code>。</li>
-        <li>请求头必须带 <code>Content-Type: application/json</code>。</li>
-        <li>如果配置了 <code>web.api_key</code>，则必须带 API Key。</li>
-        <li>同一请求中的重复地址会自动去重。</li>
-        <li>写入成功后会立即刷新内存地址缓存。</li>
+        <li><span data-i18n="docs.notes_p1">只支持 </span><code>POST</code><span data-i18n="docs.period">。</span></li>
+        <li><span data-i18n="docs.notes_h1">请求头必须带 </span><code>Content-Type: application/json</code><span data-i18n="docs.period">。</span></li>
+        <li><span data-i18n="docs.notes_k1">如果配置了 </span><code>web.api_key</code><span data-i18n="docs.notes_k2">，则必须带 API Key。</span></li>
+        <li data-i18n="docs.notes_dedupe">同一请求中的重复地址会自动去重。</li>
+        <li data-i18n="docs.notes_cache">写入成功后会立即刷新内存地址缓存。</li>
       </ul>
     </div>
 
     <div class="card">
       <div class="grid">
         <div>
-          <div class="label">成功响应</div>
+          <div class="label" data-i18n="docs.label_success_resp">成功响应</div>
           <pre><code>{
   "success": true,
   "message": "ok",
@@ -283,7 +307,7 @@
 }</code></pre>
         </div>
         <div>
-          <div class="label">错误响应</div>
+          <div class="label" data-i18n="docs.label_error_resp">错误响应</div>
           <pre><code>{
   "success": false,
   "message": "no valid addresses",
@@ -296,7 +320,7 @@
     </div>
 
     <div class="card">
-      <h2 class="section-title">curl 示例</h2>
+      <h2 class="section-title" data-i18n="docs.curl_example">curl 示例</h2>
       <pre><code>curl -X POST '{{ .BaseURL }}/api/tron/watch-addresses' \
   -H 'Content-Type: application/json' \
   -H 'X-API-Key: your_api_key' \
@@ -313,20 +337,20 @@
         <span class="method">POST</span>
         <span class="path">/api/tron/delete-addresses</span>
       </div>
-      <h2 class="section-title">删除 Tron 监控地址</h2>
-      <div class="text" style="margin-bottom: 14px;">
+      <h2 class="section-title" data-i18n="docs.section_delete_tron">删除 Tron 监控地址</h2>
+      <div class="text" style="margin-bottom: 14px;" data-i18n="docs.delete_note">
         支持单个删除或批量删除（软删除）。该接口支持 API Key 调用或后台登录态调用。
       </div>
 
       <div class="grid">
         <div>
-          <div class="label">请求体（单个地址）</div>
+          <div class="label" data-i18n="docs.label_body_single">请求体（单个地址）</div>
           <pre><code>{
   "address": "TXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
 }</code></pre>
         </div>
         <div>
-          <div class="label">请求体（批量地址）</div>
+          <div class="label" data-i18n="docs.label_body_batch">请求体（批量地址）</div>
           <pre><code>{
   "addresses": [
     "TXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
@@ -338,7 +362,7 @@
     </div>
 
     <div class="card">
-      <h2 class="section-title">curl 示例</h2>
+      <h2 class="section-title" data-i18n="docs.curl_example">curl 示例</h2>
       <pre><code>curl -X POST '{{ .BaseURL }}/api/tron/delete-addresses' \
   -H 'Content-Type: application/json' \
   -H 'X-API-Key: your_api_key' \
@@ -355,20 +379,20 @@
         <span class="method">POST</span>
         <span class="path">/api/bsc/watch-addresses</span>
       </div>
-      <h2 class="section-title">新增 BSC 监控地址</h2>
+      <h2 class="section-title" data-i18n="docs.section_add_bsc">新增 BSC 监控地址</h2>
       <div class="text" style="margin-bottom: 14px;">
-        支持单个地址或批量地址写入。地址必须是合法的 BSC 地址，即 <code>0x</code> 开头的 40 位十六进制。
+        <span data-i18n="docs.add_bsc_prefix">支持单个地址或批量地址写入。地址必须是合法的 BSC 地址，即 </span><code>0x</code><span data-i18n="docs.add_bsc_suffix"> 开头的 40 位十六进制。</span>
       </div>
 
       <div class="grid">
         <div>
-          <div class="label">请求体（单个地址）</div>
+          <div class="label" data-i18n="docs.label_body_single">请求体（单个地址）</div>
           <pre><code>{
   "address": "0x1111111111111111111111111111111111111111"
 }</code></pre>
         </div>
         <div>
-          <div class="label">请求体（批量地址）</div>
+          <div class="label" data-i18n="docs.label_body_batch">请求体（批量地址）</div>
           <pre><code>{
   "addresses": [
     "0x1111111111111111111111111111111111111111",
@@ -380,7 +404,7 @@
     </div>
 
     <div class="card">
-      <h2 class="section-title">curl 示例</h2>
+      <h2 class="section-title" data-i18n="docs.curl_example">curl 示例</h2>
       <pre><code>curl -X POST '{{ .BaseURL }}/api/bsc/watch-addresses' \
   -H 'Content-Type: application/json' \
   -H 'X-API-Key: your_api_key' \
@@ -397,20 +421,20 @@
         <span class="method">POST</span>
         <span class="path">/api/bsc/delete-addresses</span>
       </div>
-      <h2 class="section-title">删除 BSC 监控地址</h2>
-      <div class="text" style="margin-bottom: 14px;">
+      <h2 class="section-title" data-i18n="docs.section_delete_bsc">删除 BSC 监控地址</h2>
+      <div class="text" style="margin-bottom: 14px;" data-i18n="docs.delete_note">
         支持单个删除或批量删除（软删除）。该接口支持 API Key 调用或后台登录态调用。
       </div>
 
       <div class="grid">
         <div>
-          <div class="label">请求体（单个地址）</div>
+          <div class="label" data-i18n="docs.label_body_single">请求体（单个地址）</div>
           <pre><code>{
   "address": "0x1111111111111111111111111111111111111111"
 }</code></pre>
         </div>
         <div>
-          <div class="label">请求体（批量地址）</div>
+          <div class="label" data-i18n="docs.label_body_batch">请求体（批量地址）</div>
           <pre><code>{
   "addresses": [
     "0x1111111111111111111111111111111111111111",
@@ -424,7 +448,7 @@
     <div class="card">
       <div class="grid">
         <div>
-          <div class="label">成功响应</div>
+          <div class="label" data-i18n="docs.label_success_resp">成功响应</div>
           <pre><code>{
   "success": true,
   "message": "删除成功",
@@ -437,7 +461,7 @@
 }</code></pre>
         </div>
         <div>
-          <div class="label">错误响应</div>
+          <div class="label" data-i18n="docs.label_error_resp">错误响应</div>
           <pre><code>{
   "success": false,
   "message": "请先选择要删除的地址"
@@ -447,7 +471,7 @@
     </div>
 
     <div class="card">
-      <h2 class="section-title">curl 示例</h2>
+      <h2 class="section-title" data-i18n="docs.curl_example">curl 示例</h2>
       <pre><code>curl -X POST '{{ .BaseURL }}/api/bsc/delete-addresses' \
   -H 'Content-Type: application/json' \
   -H 'X-API-Key: your_api_key' \
@@ -464,21 +488,21 @@
         <span class="method">POST</span>
         <span class="path">/api/refresh-addresses</span>
       </div>
-      <h2 class="section-title">通用刷新地址余额</h2>
+      <h2 class="section-title" data-i18n="docs.section_refresh">通用刷新地址余额</h2>
       <div class="text" style="margin-bottom: 14px;">
-        支持 <code>tron</code> 和 <code>bsc</code> 两条链，支持单地址和批量地址刷新。请求体中的 <code>chain</code> 必填，批量最多 <code>100</code> 个地址。
+        <span data-i18n="docs.refresh_s1">支持 </span><code>tron</code><span data-i18n="docs.refresh_s2"> 和 </span><code>bsc</code><span data-i18n="docs.refresh_s3"> 两条链，支持单地址和批量地址刷新。请求体中的 </span><code>chain</code><span data-i18n="docs.refresh_s4"> 必填，批量最多 </span><code>100</code><span data-i18n="docs.refresh_s5"> 个地址。</span>
       </div>
 
       <div class="grid">
         <div>
-          <div class="label">请求体（单个地址）</div>
+          <div class="label" data-i18n="docs.label_body_single">请求体（单个地址）</div>
           <pre><code>{
   "chain": "tron",
   "address": "TXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
 }</code></pre>
         </div>
         <div>
-          <div class="label">请求体（批量地址）</div>
+          <div class="label" data-i18n="docs.label_body_batch">请求体（批量地址）</div>
           <pre><code>{
   "chain": "bsc",
   "addresses": [
@@ -493,7 +517,7 @@
     <div class="card">
       <div class="grid">
         <div>
-          <div class="label">成功响应</div>
+          <div class="label" data-i18n="docs.label_success_resp">成功响应</div>
           <pre><code>{
   "success": true,
   "message": "BSC 地址余额批量更新成功 2 / 2",
@@ -508,7 +532,7 @@
 }</code></pre>
         </div>
         <div>
-          <div class="label">错误响应</div>
+          <div class="label" data-i18n="docs.label_error_resp">错误响应</div>
           <pre><code>{
   "success": false,
   "message": "addresses count cannot exceed 100",
@@ -519,7 +543,7 @@
     </div>
 
     <div class="card">
-      <h2 class="section-title">curl 示例</h2>
+      <h2 class="section-title" data-i18n="docs.curl_example">curl 示例</h2>
       <pre><code>curl -X POST '{{ .BaseURL }}/api/refresh-addresses' \
   -H 'Content-Type: application/json' \
   -H 'X-API-Key: your_api_key' \
@@ -537,14 +561,14 @@
         <span class="method">POST</span>
         <span class="path">/api/tron/refresh-address<br>/api/bsc/refresh-address</span>
       </div>
-      <h2 class="section-title">兼容旧刷新接口</h2>
+      <h2 class="section-title" data-i18n="docs.section_legacy_refresh">兼容旧刷新接口</h2>
       <div class="text" style="margin-bottom: 14px;">
-        这两个接口继续保留，分别固定刷新 <code>tron</code> 和 <code>bsc</code>。请求体支持 <code>address</code> 或 <code>addresses</code>，批量同样最多 <code>100</code> 个地址。
+        <span data-i18n="docs.legacy_s1">这两个接口继续保留，分别固定刷新 </span><code>tron</code><span data-i18n="docs.legacy_s2"> 和 </span><code>bsc</code><span data-i18n="docs.legacy_s3">。请求体支持 </span><code>address</code><span data-i18n="docs.legacy_s4"> 或 </span><code>addresses</code><span data-i18n="docs.legacy_s5">，批量同样最多 </span><code>100</code><span data-i18n="docs.legacy_s6"> 个地址。</span>
       </div>
 
       <div class="grid">
         <div>
-          <div class="label">Tron 示例</div>
+          <div class="label" data-i18n="docs.label_tron_example">Tron 示例</div>
           <pre><code>curl -X POST '{{ .BaseURL }}/api/tron/refresh-address' \
   -H 'Content-Type: application/json' \
   -H 'X-API-Key: your_api_key' \
@@ -553,7 +577,7 @@
   }'</code></pre>
         </div>
         <div>
-          <div class="label">BSC 示例</div>
+          <div class="label" data-i18n="docs.label_bsc_example">BSC 示例</div>
           <pre><code>curl -X POST '{{ .BaseURL }}/api/bsc/refresh-address' \
   -H 'Content-Type: application/json' \
   -H 'X-API-Key: your_api_key' \
@@ -572,22 +596,22 @@
         <span class="method">GET</span>
         <span class="path">/api/tron/balances</span>
       </div>
-      <h2 class="section-title">Tron 余额列表</h2>
-      <div class="text" style="margin-bottom: 14px;">
+      <h2 class="section-title" data-i18n="docs.section_tron_balances">Tron 余额列表</h2>
+      <div class="text" style="margin-bottom: 14px;" data-i18n="docs.tron_balances_note">
         按分页列出 Tron 监控地址余额（TRX/USDT）。支持排序。
       </div>
       <div class="grid">
         <div>
-          <div class="label">查询参数</div>
+          <div class="label" data-i18n="docs.label_query_params">查询参数</div>
           <ul class="list">
-            <li><code>address</code>：指定地址（可选，传入时返回单条记录）</li>
-            <li><code>limit</code>：每页条数（默认 20，最大 200）</li>
-            <li><code>offset</code>：偏移（默认 0）</li>
-            <li><code>sort</code>：<code>usdt_desc/usdt_asc/trx_desc/trx_asc</code>（可选）</li>
+            <li><code>address</code><span data-i18n="docs.colon">：</span><span data-i18n="docs.qp_address">指定地址（可选，传入时返回单条记录）</span></li>
+            <li><code>limit</code><span data-i18n="docs.colon">：</span><span data-i18n="docs.qp_limit">每页条数（默认 20，最大 200）</span></li>
+            <li><code>offset</code><span data-i18n="docs.colon">：</span><span data-i18n="docs.qp_offset">偏移（默认 0）</span></li>
+            <li><code>sort</code><span data-i18n="docs.colon">：</span><code>usdt_desc/usdt_asc/trx_desc/trx_asc</code><span data-i18n="docs.qp_optional">（可选）</span></li>
           </ul>
         </div>
         <div>
-          <div class="label">curl 示例</div>
+          <div class="label" data-i18n="docs.curl_example">curl 示例</div>
           <pre><code>curl '{{ .BaseURL }}/api/tron/balances?limit=20&amp;offset=0&amp;sort=usdt_desc' \
   -H 'X-API-Key: your_api_key'</code></pre>
         </div>
@@ -599,22 +623,22 @@
         <span class="method">GET</span>
         <span class="path">/api/bsc/balances</span>
       </div>
-      <h2 class="section-title">BSC 余额列表</h2>
-      <div class="text" style="margin-bottom: 14px;">
+      <h2 class="section-title" data-i18n="docs.section_bsc_balances">BSC 余额列表</h2>
+      <div class="text" style="margin-bottom: 14px;" data-i18n="docs.bsc_balances_note">
         按分页列出 BSC 监控地址余额（BNB/USDT）。支持排序。
       </div>
       <div class="grid">
         <div>
-          <div class="label">查询参数</div>
+          <div class="label" data-i18n="docs.label_query_params">查询参数</div>
           <ul class="list">
-            <li><code>address</code>：指定地址（可选，传入时返回单条记录）</li>
-            <li><code>limit</code>：每页条数（默认 20，最大 200）</li>
-            <li><code>offset</code>：偏移（默认 0）</li>
-            <li><code>sort</code>：<code>usdt_desc/usdt_asc/bnb_desc/bnb_asc</code>（可选）</li>
+            <li><code>address</code><span data-i18n="docs.colon">：</span><span data-i18n="docs.qp_address">指定地址（可选，传入时返回单条记录）</span></li>
+            <li><code>limit</code><span data-i18n="docs.colon">：</span><span data-i18n="docs.qp_limit">每页条数（默认 20，最大 200）</span></li>
+            <li><code>offset</code><span data-i18n="docs.colon">：</span><span data-i18n="docs.qp_offset">偏移（默认 0）</span></li>
+            <li><code>sort</code><span data-i18n="docs.colon">：</span><code>usdt_desc/usdt_asc/bnb_desc/bnb_asc</code><span data-i18n="docs.qp_optional">（可选）</span></li>
           </ul>
         </div>
         <div>
-          <div class="label">curl 示例</div>
+          <div class="label" data-i18n="docs.curl_example">curl 示例</div>
           <pre><code>curl '{{ .BaseURL }}/api/bsc/balances?limit=20&amp;offset=0&amp;sort=usdt_desc' \
   -H 'X-API-Key: your_api_key'</code></pre>
         </div>
@@ -626,24 +650,24 @@
         <span class="method">GET</span>
         <span class="path">/api/tron/transfers/in<br>/api/tron/transfers/out</span>
       </div>
-      <h2 class="section-title">Tron 转入 / 转出流水查询</h2>
+      <h2 class="section-title" data-i18n="docs.section_tron_transfers">Tron 转入 / 转出流水查询</h2>
       <div class="text" style="margin-bottom: 14px;">
-        按监控地址查询转入或转出流水，支持分页与时间范围过滤。返回字段包含 <code>watch_address</code>（命中监控的地址）。
+        <span data-i18n="docs.transfers_note_prefix">按监控地址查询转入或转出流水，支持分页与时间范围过滤。返回字段包含 </span><code>watch_address</code><span data-i18n="docs.transfers_note_suffix">（命中监控的地址）。</span>
       </div>
       <div class="grid">
         <div>
-          <div class="label">查询参数</div>
+          <div class="label" data-i18n="docs.label_query_params">查询参数</div>
           <ul class="list">
-            <li><code>watch_address</code>：监控地址（必填，Tron Base58）</li>
-            <li><code>asset_code</code>：<code>TRX</code> / <code>USDT</code>（可选）</li>
-            <li><code>start_time</code>：起始时间（毫秒时间戳或 RFC3339，可选）</li>
-            <li><code>end_time</code>：结束时间（毫秒时间戳或 RFC3339，可选）</li>
-            <li><code>limit</code>：每页条数（默认 20，最大 200）</li>
-            <li><code>offset</code>：偏移（默认 0）</li>
+            <li><code>watch_address</code><span data-i18n="docs.colon">：</span><span data-i18n="docs.qp_watch_address_tron">监控地址（必填，Tron Base58）</span></li>
+            <li><code>asset_code</code><span data-i18n="docs.colon">：</span><code>TRX</code><span data-i18n="docs.qp_slash"> / </span><code>USDT</code><span data-i18n="docs.qp_optional">（可选）</span></li>
+            <li><code>start_time</code><span data-i18n="docs.colon">：</span><span data-i18n="docs.qp_start_time">起始时间（毫秒时间戳或 RFC3339，可选）</span></li>
+            <li><code>end_time</code><span data-i18n="docs.colon">：</span><span data-i18n="docs.qp_end_time">结束时间（毫秒时间戳或 RFC3339，可选）</span></li>
+            <li><code>limit</code><span data-i18n="docs.colon">：</span><span data-i18n="docs.qp_limit">每页条数（默认 20，最大 200）</span></li>
+            <li><code>offset</code><span data-i18n="docs.colon">：</span><span data-i18n="docs.qp_offset">偏移（默认 0）</span></li>
           </ul>
         </div>
         <div>
-          <div class="label">curl 示例</div>
+          <div class="label" data-i18n="docs.curl_example">curl 示例</div>
           <pre><code>curl '{{ .BaseURL }}/api/tron/transfers/in?watch_address=TXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX&amp;asset_code=USDT&amp;start_time=2026-07-06T00:00:00%2B08:00&amp;end_time=2026-07-07T00:00:00%2B08:00&amp;limit=20&amp;offset=0' \
   -H 'X-API-Key: your_api_key'</code></pre>
         </div>
@@ -655,29 +679,153 @@
         <span class="method">GET</span>
         <span class="path">/api/bsc/transfers/in<br>/api/bsc/transfers/out</span>
       </div>
-      <h2 class="section-title">BSC 转入 / 转出流水查询</h2>
+      <h2 class="section-title" data-i18n="docs.section_bsc_transfers">BSC 转入 / 转出流水查询</h2>
       <div class="text" style="margin-bottom: 14px;">
-        按监控地址查询转入或转出流水，支持分页与时间范围过滤。返回字段包含 <code>watch_address</code>（命中监控的地址）。
+        <span data-i18n="docs.transfers_note_prefix">按监控地址查询转入或转出流水，支持分页与时间范围过滤。返回字段包含 </span><code>watch_address</code><span data-i18n="docs.transfers_note_suffix">（命中监控的地址）。</span>
       </div>
       <div class="grid">
         <div>
-          <div class="label">查询参数</div>
+          <div class="label" data-i18n="docs.label_query_params">查询参数</div>
           <ul class="list">
-            <li><code>watch_address</code>：监控地址（必填，0x...）</li>
-            <li><code>asset_code</code>：<code>BNB</code> / <code>USDT</code>（可选）</li>
-            <li><code>start_time</code>：起始时间（毫秒时间戳或 RFC3339，可选）</li>
-            <li><code>end_time</code>：结束时间（毫秒时间戳或 RFC3339，可选）</li>
-            <li><code>limit</code>：每页条数（默认 20，最大 200）</li>
-            <li><code>offset</code>：偏移（默认 0）</li>
+            <li><code>watch_address</code><span data-i18n="docs.colon">：</span><span data-i18n="docs.qp_watch_address_bsc">监控地址（必填，0x...）</span></li>
+            <li><code>asset_code</code><span data-i18n="docs.colon">：</span><code>BNB</code><span data-i18n="docs.qp_slash"> / </span><code>USDT</code><span data-i18n="docs.qp_optional">（可选）</span></li>
+            <li><code>start_time</code><span data-i18n="docs.colon">：</span><span data-i18n="docs.qp_start_time">起始时间（毫秒时间戳或 RFC3339，可选）</span></li>
+            <li><code>end_time</code><span data-i18n="docs.colon">：</span><span data-i18n="docs.qp_end_time">结束时间（毫秒时间戳或 RFC3339，可选）</span></li>
+            <li><code>limit</code><span data-i18n="docs.colon">：</span><span data-i18n="docs.qp_limit">每页条数（默认 20，最大 200）</span></li>
+            <li><code>offset</code><span data-i18n="docs.colon">：</span><span data-i18n="docs.qp_offset">偏移（默认 0）</span></li>
           </ul>
         </div>
         <div>
-          <div class="label">curl 示例</div>
+          <div class="label" data-i18n="docs.curl_example">curl 示例</div>
           <pre><code>curl '{{ .BaseURL }}/api/bsc/transfers/out?watch_address=0x1111111111111111111111111111111111111111&amp;asset_code=USDT&amp;start_time=1735718400000&amp;end_time=1735804800000&amp;limit=20&amp;offset=0' \
   -H 'X-API-Key: your_api_key'</code></pre>
         </div>
       </div>
     </div>
   </div>
+  <script>
+  (function(){
+    var I18N = {
+      "page.title": ["API Docs - Tron Monitor", "API 文档 - Tron 监控后台"],
+      "lang.label": ["Language", "语言"],
+      "nav.back": ["Back to Console", "返回后台"],
+      "nav.refresh": ["Refresh Docs", "刷新文档"],
+      "docs.title": ["API Docs", "API 文档"],
+      "docs.subtitle": ["This is a built-in Swagger-style page for viewing the current public APIs, authentication methods and request examples.", "这是一个内置的 Swagger 风格页面，用于查看当前对外接口、鉴权方式和请求示例。"],
+      "docs.section_basic": ["Basic Information", "基础信息"],
+      "docs.label_server_addr": ["Server Address", "服务地址"],
+      "docs.current_access": ["Current access:", "当前访问："],
+      "docs.label_auth": ["Authentication", "鉴权方式"],
+      "docs.auth_header_prefix": ["Request header ", "请求头 "],
+      "docs.auth_or": ["or ", "或 "],
+      "docs.proxy_prefix": ["If the service is behind a reverse proxy or a certificate, the API can be accessed over the ", "如果服务前面挂了反向代理或证书，接口可通过 "],
+      "docs.proxy_suffix": [" protocol.", " 协议访问。"],
+      "docs.openapi_json": ["View OpenAPI JSON", "查看 OpenAPI JSON"],
+      "docs.section_add_tron": ["Add Tron Watched Address", "新增 Tron 监控地址"],
+      "docs.add_tron_prefix": ["Supports single or batch address insertion. The address must be a valid TRON Base58 address, i.e. starting with ", "支持单个地址或批量地址写入。地址必须是合法的 TRON Base58 地址，即 "],
+      "docs.add_tron_suffix": [". Existing addresses will not be inserted again; they will only be recorded as duplicates in the service log.", " 开头。已存在的地址不会重复插入，只会在服务日志中记录为重复地址。"],
+      "docs.label_request_body": ["Request Body", "请求体"],
+      "docs.label_batch_request_body": ["Batch Request Body", "批量请求体"],
+      "docs.section_request_notes": ["Request Notes", "请求说明"],
+      "docs.notes_p1": ["Only ", "只支持 "],
+      "docs.period": [".", "。"],
+      "docs.notes_h1": ["The request header must include ", "请求头必须带 "],
+      "docs.notes_k1": ["If ", "如果配置了 "],
+      "docs.notes_k2": [" is configured, an API Key is required.", "，则必须带 API Key。"],
+      "docs.notes_dedupe": ["Duplicate addresses within the same request are automatically de-duplicated.", "同一请求中的重复地址会自动去重。"],
+      "docs.notes_cache": ["After a successful write, the in-memory address cache is refreshed immediately.", "写入成功后会立即刷新内存地址缓存。"],
+      "docs.label_success_resp": ["Success Response", "成功响应"],
+      "docs.label_error_resp": ["Error Response", "错误响应"],
+      "docs.curl_example": ["curl Example", "curl 示例"],
+      "docs.section_delete_tron": ["Delete Tron Watched Address", "删除 Tron 监控地址"],
+      "docs.delete_note": ["Supports single or batch (soft) deletion. This endpoint can be called with an API Key or with a console login session.", "支持单个删除或批量删除（软删除）。该接口支持 API Key 调用或后台登录态调用。"],
+      "docs.label_body_single": ["Request Body (Single Address)", "请求体（单个地址）"],
+      "docs.label_body_batch": ["Request Body (Batch Addresses)", "请求体（批量地址）"],
+      "docs.section_add_bsc": ["Add BSC Watched Address", "新增 BSC 监控地址"],
+      "docs.add_bsc_prefix": ["Supports single or batch address insertion. The address must be a valid BSC address, i.e. a 40-character hex string starting with ", "支持单个地址或批量地址写入。地址必须是合法的 BSC 地址，即 "],
+      "docs.add_bsc_suffix": [".", " 开头的 40 位十六进制。"],
+      "docs.section_delete_bsc": ["Delete BSC Watched Address", "删除 BSC 监控地址"],
+      "docs.section_refresh": ["Refresh Address Balances (Generic)", "通用刷新地址余额"],
+      "docs.refresh_s1": ["Supports the ", "支持 "],
+      "docs.refresh_s2": [" and ", " 和 "],
+      "docs.refresh_s3": [" chains, with single and batch address refresh. The ", " 两条链，支持单地址和批量地址刷新。请求体中的 "],
+      "docs.refresh_s4": [" field in the request body is required; a batch supports up to ", " 必填，批量最多 "],
+      "docs.refresh_s5": [" addresses.", " 个地址。"],
+      "docs.section_legacy_refresh": ["Legacy Refresh Endpoints", "兼容旧刷新接口"],
+      "docs.legacy_s1": ["These two endpoints are kept for compatibility, refreshing ", "这两个接口继续保留，分别固定刷新 "],
+      "docs.legacy_s2": [" and ", " 和 "],
+      "docs.legacy_s3": [" respectively. The request body accepts ", "。请求体支持 "],
+      "docs.legacy_s4": [" or ", " 或 "],
+      "docs.legacy_s5": ["; a batch also supports up to ", "，批量同样最多 "],
+      "docs.legacy_s6": [" addresses.", " 个地址。"],
+      "docs.label_tron_example": ["Tron Example", "Tron 示例"],
+      "docs.label_bsc_example": ["BSC Example", "BSC 示例"],
+      "docs.section_tron_balances": ["Tron Balance List", "Tron 余额列表"],
+      "docs.tron_balances_note": ["Lists Tron watched address balances (TRX/USDT) with pagination. Sorting is supported.", "按分页列出 Tron 监控地址余额（TRX/USDT）。支持排序。"],
+      "docs.section_bsc_balances": ["BSC Balance List", "BSC 余额列表"],
+      "docs.bsc_balances_note": ["Lists BSC watched address balances (BNB/USDT) with pagination. Sorting is supported.", "按分页列出 BSC 监控地址余额（BNB/USDT）。支持排序。"],
+      "docs.label_query_params": ["Query Parameters", "查询参数"],
+      "docs.colon": [": ", "："],
+      "docs.qp_address": ["Specified address (optional; returns a single record when provided)", "指定地址（可选，传入时返回单条记录）"],
+      "docs.qp_limit": ["Page size (default 20, max 200)", "每页条数（默认 20，最大 200）"],
+      "docs.qp_offset": ["Offset (default 0)", "偏移（默认 0）"],
+      "docs.qp_optional": [" (optional)", "（可选）"],
+      "docs.qp_slash": [" / ", " / "],
+      "docs.section_tron_transfers": ["Tron Inbound / Outbound Transfers", "Tron 转入 / 转出流水查询"],
+      "docs.transfers_note_prefix": ["Query inbound or outbound transfers by watched address, with pagination and time-range filtering. The response includes the ", "按监控地址查询转入或转出流水，支持分页与时间范围过滤。返回字段包含 "],
+      "docs.transfers_note_suffix": [" field (the matched watched address).", "（命中监控的地址）。"],
+      "docs.section_bsc_transfers": ["BSC Inbound / Outbound Transfers", "BSC 转入 / 转出流水查询"],
+      "docs.qp_watch_address_tron": ["Monitored address (required, Tron Base58)", "监控地址（必填，Tron Base58）"],
+      "docs.qp_watch_address_bsc": ["Monitored address (required, 0x...)", "监控地址（必填，0x...）"],
+      "docs.qp_start_time": ["Start time (millisecond timestamp or RFC3339, optional)", "起始时间（毫秒时间戳或 RFC3339，可选）"],
+      "docs.qp_end_time": ["End time (millisecond timestamp or RFC3339, optional)", "结束时间（毫秒时间戳或 RFC3339，可选）"]
+    };
+
+    var lang = window.__LANG === 'zh' ? 'zh' : 'en';
+
+    function t(k){ var e = I18N[k]; return e ? (lang === 'zh' ? e[1] : e[0]) : k; }
+    function tf(k, map){ var s = t(k); if(!map){ return s; } return s.replace(/\{(\w+)\}/g, function(m, p){ return (p in map) ? map[p] : m; }); }
+
+    function applyLang(){
+      document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      document.documentElement.setAttribute('data-lang', lang);
+      document.title = t('page.title');
+
+      var nodes = document.querySelectorAll('[data-i18n]');
+      for(var i = 0; i < nodes.length; i++){ nodes[i].textContent = t(nodes[i].getAttribute('data-i18n')); }
+
+      var phs = document.querySelectorAll('[data-i18n-ph]');
+      for(var j = 0; j < phs.length; j++){ phs[j].setAttribute('placeholder', t(phs[j].getAttribute('data-i18n-ph'))); }
+
+      var tis = document.querySelectorAll('[data-i18n-title]');
+      for(var m = 0; m < tis.length; m++){ tis[m].setAttribute('title', t(tis[m].getAttribute('data-i18n-title'))); }
+
+      var ars = document.querySelectorAll('[data-i18n-aria]');
+      for(var n = 0; n < ars.length; n++){ ars[n].setAttribute('aria-label', t(ars[n].getAttribute('data-i18n-aria'))); }
+
+      var btns = document.querySelectorAll('.lang-switch button');
+      for(var b = 0; b < btns.length; b++){
+        var on = btns[b].getAttribute('data-lang') === lang;
+        if(on){ btns[b].classList.add('active'); } else { btns[b].classList.remove('active'); }
+        btns[b].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+
+    function setLang(next){
+      lang = next === 'zh' ? 'zh' : 'en';
+      window.__LANG = lang;
+      try { localStorage.setItem('tronsight_lang', lang); } catch(e) {}
+      applyLang();
+      try { document.dispatchEvent(new Event('langchange')); } catch(e) {}
+    }
+
+    var swBtns = document.querySelectorAll('.lang-switch button');
+    for(var s = 0; s < swBtns.length; s++){
+      swBtns[s].addEventListener('click', function(){ setLang(this.getAttribute('data-lang')); });
+    }
+
+    applyLang();
+  })();
+  </script>
 </body>
 </html>

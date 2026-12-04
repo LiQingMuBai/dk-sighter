@@ -1,9 +1,25 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TronSight HD 钱包</title>
+  <script>
+    (function(){
+      try{
+        var q = null;
+        try { q = new URLSearchParams(location.search).get('lang'); } catch(e) {}
+        var s = null;
+        try { s = localStorage.getItem('tronsight_lang'); } catch(e) {}
+        var lang = (q === 'zh' || q === 'en') ? q : (s === 'zh' || s === 'en') ? s : 'en';
+        if (q === 'zh' || q === 'en') { try { localStorage.setItem('tronsight_lang', q); } catch(e) {} }
+        window.__LANG = lang;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+        document.documentElement.setAttribute('data-lang', lang);
+        document.title = lang === 'zh' ? 'TronSight HD 钱包' : 'TronSight HD Wallet';
+      }catch(e){}
+    })();
+  </script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <style>
     :root {
@@ -466,6 +482,41 @@
       .toolbar { align-items: stretch; }
       .pagination { justify-content: center; }
     }
+    .lang-switch {
+      display: inline-flex;
+      align-items: center;
+      height: 36px;
+      padding: 2px;
+      gap: 2px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--panel);
+    }
+    .lang-switch button {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--subtext);
+      font-family: inherit;
+      font-size: 12.5px;
+      line-height: 1;
+      height: 30px;
+      min-width: 34px;
+      padding: 0 8px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background-color .14s ease, color .14s ease;
+    }
+    .lang-switch button:hover { color: var(--text); }
+    .lang-switch button.active {
+      background: var(--primary-soft);
+      color: #c7d2fe;
+      font-weight: 600;
+    }
+    .topbar { grid-template-columns: 1fr auto auto; }
+    @media (max-width: 960px) {
+      .topbar { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body data-desktop-mode="{{if .DesktopMode}}1{{else}}0{{end}}">
@@ -473,54 +524,58 @@
     <div class="job-banner-text">
       <span class="job-banner-dot"></span>
       <span id="jobBannerLabel" class="job-banner-label">归集中</span>
-      <span id="jobBannerMessage" class="job-banner-message">请耐心等待，正在归集中</span>
+      <span id="jobBannerMessage" class="job-banner-message" data-i18n="wallet.banner_wait">请耐心等待，正在归集中</span>
     </div>
-    <button id="jobBannerCloseBtn" class="job-banner-close" type="button">隐藏</button>
+    <button id="jobBannerCloseBtn" class="job-banner-close" type="button" data-i18n="wallet.hide_btn">隐藏</button>
   </div>
 
   <div class="page">
     <div class="topbar">
       <div>
         <h1 id="pageTitle" class="title">TronSight Tron 余额看板</h1>
-        <p class="subtitle">登录后填写 Tron/BSC 助记词，各自派生 10000 个地址，地址生成结果与余额结果全部写入本地文件。页面生成时间：{{.GeneratedAt}}</p>
+        <p class="subtitle" data-i18n="wallet.subtitle" data-generated-at="{{.GeneratedAt}}">登录后填写 Tron/BSC 助记词，各自派生 10000 个地址，地址生成结果与余额结果全部写入本地文件。页面生成时间：{{.GeneratedAt}}</p>
         <div class="chain-nav">
-          <a id="tronNav" class="chain-link" href="/?chain=tron">Tron 余额看板</a>
-          <a id="bscNav" class="chain-link" href="/?chain=bsc">BSC 余额看板</a>
+          <a id="tronNav" class="chain-link" href="/?chain=tron" data-i18n="wallet.nav_tron">Tron 余额看板</a>
+          <a id="bscNav" class="chain-link" href="/?chain=bsc" data-i18n="wallet.nav_bsc">BSC 余额看板</a>
         </div>
       </div>
       <form method="post" action="/logout">
-        <button type="submit" class="logout-btn">退出登录</button>
+        <button type="submit" class="logout-btn" data-i18n="wallet.logout">退出登录</button>
       </form>
+      <div class="lang-switch" role="group" data-i18n-aria="lang.label" aria-label="语言">
+        <button type="button" data-lang="zh">中</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
     </div>
 
     <div class="grid">
       <section class="card">
-        <h2>助记词配置</h2>
-        <p>保存后点击“生成地址”，每次点击追加生成 200 个地址。</p>
+        <h2 data-i18n="wallet.mnemonic_config">助记词配置</h2>
+        <p data-i18n="wallet.mnemonic_desc">保存后点击“生成地址”，每次点击追加生成 200 个地址。</p>
 
-        <label class="label" for="tronMnemonic">Tron 助记词</label>
-        <textarea id="tronMnemonic" placeholder="请输入 12 或 24 个英文单词"></textarea>
+        <label class="label" for="tronMnemonic" data-i18n="wallet.tron_mnemonic_label">Tron 助记词</label>
+        <textarea id="tronMnemonic" data-i18n-ph="wallet.mnemonic_ph" placeholder="请输入 12 或 24 个英文单词"></textarea>
 
-        <label class="label" for="bscMnemonic" style="margin-top: 14px;">BSC 助记词</label>
-        <textarea id="bscMnemonic" placeholder="请输入 12 或 24 个英文单词"></textarea>
+        <label class="label" for="bscMnemonic" style="margin-top: 14px;" data-i18n="wallet.bsc_mnemonic_label">BSC 助记词</label>
+        <textarea id="bscMnemonic" data-i18n-ph="wallet.mnemonic_ph" placeholder="请输入 12 或 24 个英文单词"></textarea>
 
         <div class="summary-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 16px;">
           <div>
-            <label class="label" for="tronThreshold">Tron USDT 归集阈值</label>
-            <input id="tronThreshold" type="text" value="10" placeholder="例如 10" />
+            <label class="label" for="tronThreshold" data-i18n="wallet.tron_threshold_label">Tron USDT 归集阈值</label>
+            <input id="tronThreshold" type="text" value="10" data-i18n-ph="wallet.threshold_ph" placeholder="例如 10" />
           </div>
           <div>
-            <label class="label" for="bscThreshold">BSC USDT 归集阈值</label>
-            <input id="bscThreshold" type="text" value="10" placeholder="例如 10" />
+            <label class="label" for="bscThreshold" data-i18n="wallet.bsc_threshold_label">BSC USDT 归集阈值</label>
+            <input id="bscThreshold" type="text" value="10" data-i18n-ph="wallet.threshold_ph" placeholder="例如 10" />
           </div>
         </div>
 
         <div class="form-actions" style="margin-top: 16px;">
-          <button id="saveBtn" class="primary-btn" type="button">保存助记词和配置</button>
-          <button id="syncBtn" class="ghost-btn" type="button">生成 200 个地址</button>
+          <button id="saveBtn" class="primary-btn" type="button" data-i18n="wallet.save_btn">保存助记词和配置</button>
+          <button id="syncBtn" class="ghost-btn" type="button" data-i18n="wallet.sync_btn">生成 200 个地址</button>
         </div>
 
-        <div id="statusBox" class="status-box" style="margin-top: 16px;">尚未开始任务</div>
+        <div id="statusBox" class="status-box" style="margin-top: 16px;" data-i18n="wallet.status_idle">尚未开始任务</div>
       </section>
 
       <section class="card">
@@ -536,14 +591,14 @@
             <div id="assetSource" class="summary-extra">来源：Tron 本地文件结果</div>
           </div>
           <div class="summary-item">
-            <div id="statusLabel" class="summary-label">当前链区块同步状态</div>
+            <div id="statusLabel" class="summary-label" data-i18n="wallet.sync_status_label">当前链区块同步状态</div>
             <div id="chainScheduledStatus" class="summary-value" style="font-size: 18px;">Tron：空闲</div>
             <div id="chainScheduledAt" class="summary-extra">上次 Tron 区块同步时间：-</div>
             <div id="chainSyncedBlock" class="summary-extra">当前链已同步到区块高度：-</div>
             <div id="chainLatestBlock" class="summary-extra">链上最新区块高度 / 同步差：- / -</div>
           </div>
           <div class="summary-item">
-            <div class="summary-label">看板说明</div>
+            <div class="summary-label" data-i18n="wallet.hint_label">看板说明</div>
             <div id="chainHint" class="summary-value" style="font-size: 18px;">TRX / USDT</div>
             <div id="chainHintExtra" class="summary-extra">当前页面只展示 Tron 链资产与地址结果</div>
           </div>
@@ -552,9 +607,9 @@
         <div class="toolbar">
           <div class="form-actions">
             <select id="pageSizeSelect">
-              <option value="50">每页 50</option>
-              <option value="100">每页 100</option>
-              <option value="200">每页 200</option>
+              <option value="50" data-i18n="wallet.per_page_50">每页 50</option>
+              <option value="100" data-i18n="wallet.per_page_100">每页 100</option>
+              <option value="200" data-i18n="wallet.per_page_200">每页 200</option>
             </select>
           </div>
           <div class="muted" id="pageMeta">第 1 / 1 页，共 0 条</div>
@@ -566,24 +621,24 @@
         <table>
           <thead>
             <tr>
-              <th style="width: 70px;">序号</th>
-              <th>地址</th>
-              <th style="width: 110px;">助记词标识</th>
+              <th style="width: 70px;" data-i18n="wallet.th_index">序号</th>
+              <th data-i18n="wallet.th_address">地址</th>
+              <th style="width: 110px;" data-i18n="wallet.th_mnemonic_tag">助记词标识</th>
               <th id="assetColumn1">TRX</th>
               <th id="assetColumn2">USDT</th>
-              <th>更新时间</th>
-              <th style="width: 220px;">操作</th>
+              <th data-i18n="wallet.th_updated">更新时间</th>
+              <th style="width: 220px;" data-i18n="wallet.th_actions">操作</th>
             </tr>
           </thead>
           <tbody id="tableBody">
-            <tr><td colspan="7" class="muted">暂无数据</td></tr>
+            <tr><td colspan="7" class="muted" data-i18n="wallet.empty">暂无数据</td></tr>
           </tbody>
         </table>
 
         <div class="pagination">
-          <button id="prevBtn" type="button" class="page-btn">上一页</button>
+          <button id="prevBtn" type="button" class="page-btn" data-i18n="wallet.prev_btn">上一页</button>
           <span id="pageInfo">1 / 1</span>
-          <button id="nextBtn" type="button" class="page-btn">下一页</button>
+          <button id="nextBtn" type="button" class="page-btn" data-i18n="wallet.next_btn">下一页</button>
         </div>
       </section>
     </div>
@@ -606,24 +661,24 @@
         </div>
         <div id="sweepDestinationHint" class="input-hint">请输入有效的 Tron 归集地址</div>
         <div id="sweepPreview" class="modal-preview" style="display: none;"></div>
-        <div id="sweepWarning" class="modal-warning">风险提示：确认归集后会发起真实链上交易，目标地址错误、链选错或手续费不足都可能导致资产无法按预期到账，请在执行前再次核对。</div>
+        <div id="sweepWarning" class="modal-warning" data-i18n="wallet.sweep_warning">风险提示：确认归集后会发起真实链上交易，目标地址错误、链选错或手续费不足都可能导致资产无法按预期到账，请在执行前再次核对。</div>
       </div>
       <div class="modal-actions">
-        <button id="sweepCancelBtn" class="ghost-btn" type="button">取消</button>
-        <button id="sweepConfirmBtn" class="primary-btn" type="button">下一步</button>
+        <button id="sweepCancelBtn" class="ghost-btn" type="button" data-i18n="wallet.cancel_btn">取消</button>
+        <button id="sweepConfirmBtn" class="primary-btn" type="button" data-i18n="wallet.next_btn">下一步</button>
       </div>
     </div>
   </div>
 
   <div id="jobResultModal" class="modal" aria-hidden="true">
     <div class="modal-card">
-      <h3 id="jobResultTitle" class="modal-title">归集完毕</h3>
-      <p id="jobResultSubtitle" class="modal-subtitle">当前归集任务已处理完成。</p>
+      <h3 id="jobResultTitle" class="modal-title" data-i18n="wallet.result_done">归集完毕</h3>
+      <p id="jobResultSubtitle" class="modal-subtitle" data-i18n="wallet.result_done_sub">当前归集任务已处理完成。</p>
       <div class="modal-body">
         <div id="jobResultBody" class="modal-preview" style="display: grid;"></div>
       </div>
       <div class="modal-actions">
-        <button id="jobResultConfirmBtn" class="primary-btn" type="button">知道了</button>
+        <button id="jobResultConfirmBtn" class="primary-btn" type="button" data-i18n="wallet.got_it_btn">知道了</button>
       </div>
     </div>
   </div>
@@ -711,18 +766,18 @@
       const chainName = currentChainName()
       if (!value) {
         sweepDestinationHint.className = "input-hint"
-        sweepDestinationHint.textContent = `请输入有效的 ${chainName} 归集地址`
+        sweepDestinationHint.textContent = tf("wallet.dest_hint_empty", { chain: chainName })
         return
       }
       if (isValidDestination(state.chain, value)) {
         sweepDestinationHint.className = "input-hint success"
-        sweepDestinationHint.textContent = `${chainName} 地址格式校验通过`
+        sweepDestinationHint.textContent = tf("wallet.dest_hint_valid", { chain: chainName })
         return
       }
       sweepDestinationHint.className = "input-hint error"
       sweepDestinationHint.textContent = state.chain === "bsc"
-        ? "地址格式不正确，请输入 0x 开头的 42 位 BSC 地址"
-        : "地址格式不正确，请输入 T 开头的 34 位 Tron 地址"
+        ? t("wallet.dest_hint_invalid_bsc")
+        : t("wallet.dest_hint_invalid_tron")
     }
 
     function openSweepModal(sourceAddress = "") {
@@ -735,23 +790,23 @@
       sweepChainIcon.classList.toggle("chain-tron", state.chain === "tron")
       sweepChainIcon.classList.toggle("chain-bsc", state.chain === "bsc")
       sweepChainIconText.textContent = state.chain === "bsc" ? "BSC" : "TRON"
-      sweepModalTitle.textContent = state.sweepSourceAddress ? `${chainName} USDT 手动归集` : `${chainName} USDT 一键归集`
+      sweepModalTitle.textContent = state.sweepSourceAddress ? tf("wallet.sweep_title_manual", { chain: chainName }) : tf("wallet.sweep_title_auto", { chain: chainName })
       sweepModalSubtitle.textContent = state.sweepSourceAddress
-        ? `当前只会归集地址 ${state.sweepSourceAddress}。请输入目标地址后，系统会先预览这条记录是否符合条件，再执行归集。`
+        ? tf("wallet.sweep_sub_manual", { addr: state.sweepSourceAddress })
         : (state.chain === "tron"
           ? (desktopMode
-            ? "请输入归集地址，系统会先预览 TRX 大于等于 1 且 USDT 达到阈值的地址数量，确认后执行 USDT 归集。"
-            : "请输入归集地址，系统会先预览 TRX 大于等于 1 且 USDT 达到阈值的地址数量，执行时会先发能一次，再发起 USDT 归集。")
-          : "请输入归集地址，系统会先预览符合阈值的地址数量和预计归集总额，确认后再执行。")
-      sweepDestinationLabel.textContent = `${chainName} 归集地址`
-      sweepDestinationInput.placeholder = `请输入 ${chainName} 归集地址`
+            ? t("wallet.sweep_sub_tron_desktop")
+            : t("wallet.sweep_sub_tron_web"))
+          : t("wallet.sweep_sub_other"))
+      sweepDestinationLabel.textContent = tf("wallet.dest_label", { chain: chainName })
+      sweepDestinationInput.placeholder = tf("wallet.dest_ph", { chain: chainName })
       sweepDestinationInput.value = ""
       sweepDestinationInput.disabled = false
       sweepDestinationHint.className = "input-hint"
       sweepWarning.classList.remove("show")
       sweepPreview.style.display = "none"
       sweepPreview.innerHTML = ""
-      sweepConfirmBtn.textContent = "下一步"
+      sweepConfirmBtn.textContent = t("wallet.next_btn")
       renderDestinationHint()
       sweepModal.classList.add("show")
       sweepModal.setAttribute("aria-hidden", "false")
@@ -770,13 +825,13 @@
       const stage = (job && job.stage) || "done"
       const isFailed = stage === "failed"
       const lastError = job && job.last_error ? job.last_error : ""
-      jobResultTitle.textContent = isFailed ? "归集失败" : "归集完毕"
-      jobResultSubtitle.textContent = (isFailed || lastError) ? "当前归集任务已结束，请检查失败原因。" : "当前归集任务已处理完成。"
+      jobResultTitle.textContent = isFailed ? t("wallet.result_failed") : t("wallet.result_done")
+      jobResultSubtitle.textContent = (isFailed || lastError) ? t("wallet.result_failed_sub") : t("wallet.result_done_sub")
       jobResultBody.innerHTML = `
-        <div class="modal-preview-row"><div class="modal-preview-label">状态</div><div class="modal-preview-value">${job && job.stage ? job.stage : "-"}</div></div>
-        <div class="modal-preview-row"><div class="modal-preview-label">链</div><div class="modal-preview-value">${job && job.chain ? job.chain.toUpperCase() : "-"}</div></div>
-        <div class="modal-preview-row"><div class="modal-preview-label">结果</div><div class="modal-preview-value">${job && job.message ? job.message : "-"}</div></div>
-        <div class="modal-preview-row"><div class="modal-preview-label">错误原因</div><div class="modal-preview-value">${lastError || "-"}</div></div>
+        <div class="modal-preview-row"><div class="modal-preview-label">${t("wallet.row_status")}</div><div class="modal-preview-value">${job && job.stage ? job.stage : "-"}</div></div>
+        <div class="modal-preview-row"><div class="modal-preview-label">${t("wallet.row_chain")}</div><div class="modal-preview-value">${job && job.chain ? job.chain.toUpperCase() : "-"}</div></div>
+        <div class="modal-preview-row"><div class="modal-preview-label">${t("wallet.row_result")}</div><div class="modal-preview-value">${job && job.message ? job.message : "-"}</div></div>
+        <div class="modal-preview-row"><div class="modal-preview-label">${t("wallet.row_error")}</div><div class="modal-preview-value">${lastError || "-"}</div></div>
       `
       jobResultModal.classList.add("show")
       jobResultModal.setAttribute("aria-hidden", "false")
@@ -792,8 +847,8 @@
       const chainName = normalizedChain === "bsc" ? "BSC" : "Tron"
       jobBanner.classList.toggle("chain-tron", normalizedChain === "tron")
       jobBanner.classList.toggle("chain-bsc", normalizedChain === "bsc")
-      jobBannerLabel.textContent = `${chainName} 归集中`
-      jobBannerMessage.textContent = message || "请耐心等待，正在归集中"
+      jobBannerLabel.textContent = tf("wallet.banner_label", { chain: chainName })
+      jobBannerMessage.textContent = message || t("wallet.banner_wait")
       jobBanner.classList.add("show")
     }
 
@@ -804,22 +859,22 @@
 
     function renderSweepPreview(preview) {
       const chainName = currentChainName()
-      sweepModalTitle.textContent = preview.source_address ? `${chainName} USDT 手动归集确认` : `${chainName} USDT 归集确认`
-      sweepModalSubtitle.textContent = "请再次核对归集目标地址、阈值和预计归集总额，确认后将立即启动归集任务。"
+      sweepModalTitle.textContent = preview.source_address ? tf("wallet.sweep_title_manual_confirm", { chain: chainName }) : tf("wallet.sweep_title_confirm", { chain: chainName })
+      sweepModalSubtitle.textContent = t("wallet.preview_sub")
       sweepDestinationInput.value = preview.destination || ""
       sweepDestinationInput.disabled = true
       sweepDestinationHint.className = "input-hint success"
-      sweepDestinationHint.textContent = `${chainName} 目标地址已通过格式校验`
+      sweepDestinationHint.textContent = tf("wallet.dest_hint_checked", { chain: chainName })
       sweepPreview.innerHTML = `
-        ${preview.source_address ? `<div class="modal-preview-row"><div class="modal-preview-label">源地址</div><div class="modal-preview-value">${preview.source_address}</div></div>` : ""}
-        <div class="modal-preview-row"><div class="modal-preview-label">目标地址</div><div class="modal-preview-value">${preview.destination || "-"}</div></div>
-        <div class="modal-preview-row"><div class="modal-preview-label">归集阈值</div><div class="modal-preview-value">${preview.threshold || "-"}</div></div>
-        <div class="modal-preview-row"><div class="modal-preview-label">符合地址数</div><div class="modal-preview-value">${preview.eligible_count || 0}</div></div>
-        <div class="modal-preview-row"><div class="modal-preview-label">预计归集总额</div><div class="modal-preview-value">${preview.eligible_total_usdt || "0"} USDT</div></div>
+        ${preview.source_address ? `<div class="modal-preview-row"><div class="modal-preview-label">${t("wallet.preview_source")}</div><div class="modal-preview-value">${preview.source_address}</div></div>` : ""}
+        <div class="modal-preview-row"><div class="modal-preview-label">${t("wallet.preview_dest")}</div><div class="modal-preview-value">${preview.destination || "-"}</div></div>
+        <div class="modal-preview-row"><div class="modal-preview-label">${t("wallet.preview_threshold")}</div><div class="modal-preview-value">${preview.threshold || "-"}</div></div>
+        <div class="modal-preview-row"><div class="modal-preview-label">${t("wallet.preview_eligible")}</div><div class="modal-preview-value">${preview.eligible_count || 0}</div></div>
+        <div class="modal-preview-row"><div class="modal-preview-label">${t("wallet.preview_total")}</div><div class="modal-preview-value">${preview.eligible_total_usdt || "0"} USDT</div></div>
       `
       sweepPreview.style.display = "grid"
       sweepWarning.classList.add("show")
-      sweepConfirmBtn.textContent = "确认归集"
+      sweepConfirmBtn.textContent = t("wallet.confirm_sweep_btn")
     }
 
     async function request(url, options) {
@@ -832,16 +887,16 @@
 
     function renderStatus(job) {
       if (!job) {
-        statusBox.textContent = "尚未开始任务"
+        statusBox.textContent = t("wallet.status_idle")
         return
       }
       const lines = []
-      lines.push(`状态：${job.stage || "-"}`)
-      lines.push(`链：${job.chain || "-"}`)
-      lines.push(`进度：${job.current || 0} / ${job.total || 0}`)
-      lines.push(`信息：${job.message || "-"}`)
-      if (job.last_error) lines.push(`错误：${job.last_error}`)
-      if (job.updated_at) lines.push(`更新时间：${job.updated_at}`)
+      lines.push(tf("wallet.status_line_status", { v: job.stage || "-" }))
+      lines.push(tf("wallet.status_line_chain", { v: job.chain || "-" }))
+      lines.push(tf("wallet.status_line_progress", { a: job.current || 0, b: job.total || 0 }))
+      lines.push(tf("wallet.status_line_info", { v: job.message || "-" }))
+      if (job.last_error) lines.push(tf("wallet.status_line_error", { v: job.last_error }))
+      if (job.updated_at) lines.push(tf("wallet.status_line_updated", { v: job.updated_at }))
       statusBox.textContent = lines.join("\n")
     }
 
@@ -852,25 +907,25 @@
       const total1 = state.chain === "bsc" ? (chainData.bnb_total || "0") : (chainData.trx_total || "0")
       const total2 = chainData.usdt_total || "0"
 
-      document.getElementById("pageTitle").textContent = `TronSight ${chainName} 余额看板`
+      document.getElementById("pageTitle").textContent = tf("wallet.title_chain", { chain: chainName })
       tronNav.classList.toggle("active", state.chain === "tron")
       bscNav.classList.toggle("active", state.chain === "bsc")
-      document.getElementById("countLabel").textContent = `${chainName} 地址数`
+      document.getElementById("countLabel").textContent = tf("wallet.count_label", { chain: chainName })
       document.getElementById("chainCount").textContent = chainData.count || 0
-      document.getElementById("chainUpdated").textContent = `最近更新时间：${chainData.last_updated_at || "-"}`
-      document.getElementById("assetLabel").textContent = `${chainName} 总 ${asset1} / USDT`
+      document.getElementById("chainUpdated").textContent = tf("wallet.last_updated", { time: chainData.last_updated_at || "-" })
+      document.getElementById("assetLabel").textContent = tf("wallet.asset_label", { chain: chainName, asset: asset1 })
       document.getElementById("chainTotals").textContent = `${total1} / ${total2}`
-      document.getElementById("assetSource").textContent = `来源：${chainName} MySQL 结果`
-      document.getElementById("chainScheduledStatus").textContent = chainData.scheduled_running ? `${chainName} 区块同步中` : `${chainName}：空闲`
-      document.getElementById("chainScheduledAt").textContent = `上次 ${chainName} 区块同步时间：${chainData.last_scheduled_sync_at || "-"}`
-      document.getElementById("chainSyncedBlock").textContent = `当前链已同步到区块高度：${chainData.last_scanned_block || 0}`
-      document.getElementById("chainLatestBlock").textContent = `链上最新区块高度 / 同步差：${chainData.latest_chain_block || 0} / ${chainData.sync_lag || 0}`
+      document.getElementById("assetSource").textContent = tf("wallet.asset_source", { chain: chainName })
+      document.getElementById("chainScheduledStatus").textContent = chainData.scheduled_running ? tf("wallet.sched_running", { chain: chainName }) : tf("wallet.sched_idle", { chain: chainName })
+      document.getElementById("chainScheduledAt").textContent = tf("wallet.sched_at", { chain: chainName, time: chainData.last_scheduled_sync_at || "-" })
+      document.getElementById("chainSyncedBlock").textContent = tf("wallet.synced_block", { n: chainData.last_scanned_block || 0 })
+      document.getElementById("chainLatestBlock").textContent = tf("wallet.latest_block", { a: chainData.latest_chain_block || 0, b: chainData.sync_lag || 0 })
       document.getElementById("chainHint").textContent = `${asset1} / USDT`
-      document.getElementById("chainHintExtra").textContent = `当前页面只展示 ${chainName} 链资产与地址结果`
+      document.getElementById("chainHintExtra").textContent = tf("wallet.hint_extra", { chain: chainName })
       document.getElementById("assetColumn1").textContent = asset1
       document.getElementById("assetColumn2").textContent = "USDT"
       const sweepBtn = document.getElementById("sweepBtn")
-      if (sweepBtn) sweepBtn.textContent = `${chainName} 一键归集`
+      if (sweepBtn) sweepBtn.textContent = tf("wallet.sweep_btn_chain", { chain: chainName })
       if (data.config) {
         tronMnemonicInput.value = data.config.tron_mnemonic || ""
         bscMnemonicInput.value = data.config.bsc_mnemonic || ""
@@ -882,16 +937,16 @@
     function renderTable(data) {
       const items = (data.page && data.page.items) || []
       if (!items.length) {
-        tableBody.innerHTML = `<tr><td colspan="7" class="muted">暂无数据</td></tr>`
+        tableBody.innerHTML = `<tr><td colspan="7" class="muted">${t("wallet.empty")}</td></tr>`
       } else {
         tableBody.innerHTML = items.map((item) => `
           ${(() => {
             const disableRefresh = !!state.refreshingAddress || !!state.energyActionKey || !!state.jobRunning
             const actions = [
-              `<button class="row-action-btn" type="button" data-refresh-address="${item.address}" ${disableRefresh ? "disabled" : ""}>${state.refreshingAddress === item.address ? "更新中..." : "更新余额"}</button>`
+              `<button class="row-action-btn" type="button" data-refresh-address="${item.address}" ${disableRefresh ? "disabled" : ""}>${state.refreshingAddress === item.address ? t("wallet.refreshing") : t("wallet.refresh_btn")}</button>`
             ]
             if (desktopMode) {
-              actions.push(`<button class="row-action-btn" type="button" data-sweep-address="${item.address}" ${disableRefresh ? "disabled" : ""}>手动归集</button>`)
+              actions.push(`<button class="row-action-btn" type="button" data-sweep-address="${item.address}" ${disableRefresh ? "disabled" : ""}>${t("wallet.manual_sweep_btn")}</button>`)
             }
             return `
           <tr>
@@ -910,7 +965,7 @@
       const totalPages = data.page ? data.page.total_pages : 1
       const page = data.page ? data.page.page : 1
       const totalCount = data.page ? data.page.total_count : 0
-      document.getElementById("pageMeta").textContent = `第 ${page} / ${totalPages} 页，共 ${totalCount} 条`
+      document.getElementById("pageMeta").textContent = tf("wallet.page_meta", { page: page, total: totalPages, count: totalCount })
       document.getElementById("pageInfo").textContent = `${page} / ${totalPages}`
       document.getElementById("prevBtn").disabled = page <= 1
       document.getElementById("nextBtn").disabled = page >= totalPages
@@ -922,7 +977,7 @@
       renderStatus(data.job)
       renderTable(data)
       if (data.job && data.job.running && String(data.job.stage || "").includes("sweep")) {
-        showJobBanner(data.job.message || "请耐心等待，正在归集中", data.job.chain || state.chain)
+        showJobBanner(data.job.message || t("wallet.banner_wait"), data.job.chain || state.chain)
       } else if (!state.waitingSweepResult) {
         hideJobBanner()
       }
@@ -958,13 +1013,13 @@
           bsc_usdt_threshold: bscThresholdInput.value
         })
       })
-      showToast(resp.message || "已加密保存在本地文件")
+      showToast(resp.message || t("wallet.toast_saved"))
       await loadState()
     }
 
     async function startSync() {
       await request("/api/hd-wallet/sync", { method: "POST" })
-      showToast("地址生成任务已启动")
+      showToast(t("wallet.toast_sync_started"))
       await loadState()
     }
 
@@ -980,7 +1035,7 @@
             address
           })
         })
-        showToast("地址余额更新成功")
+        showToast(t("wallet.toast_refresh_ok"))
       } finally {
         state.refreshingAddress = ""
         await loadState()
@@ -1005,7 +1060,7 @@
             address
           })
         })
-        showToast(resp.message || `${action}成功`)
+        showToast(resp.message || tf("wallet.toast_action_ok", { action: action }))
       } finally {
         state.energyActionKey = ""
         await loadState()
@@ -1016,13 +1071,13 @@
       if (state.sweepStep === "input") {
         const destination = sweepDestinationInput.value.trim()
         if (!destination) {
-          showToast("请输入归集地址", true)
+          showToast(t("wallet.toast_need_dest"), true)
           sweepDestinationInput.focus()
           return
         }
         if (!isValidDestination(state.chain, destination)) {
           renderDestinationHint()
-          showToast("归集地址格式不正确", true)
+          showToast(t("wallet.toast_dest_invalid"), true)
           sweepDestinationInput.focus()
           return
         }
@@ -1042,7 +1097,7 @@
       }
 
       if (!state.sweepPreview) {
-        showToast("归集预览不存在，请重新输入", true)
+        showToast(t("wallet.toast_no_preview"), true)
         closeSweepModal()
         return
       }
@@ -1060,8 +1115,8 @@
       state.jobRunning = true
       updatePolling()
       closeSweepModal()
-      showJobBanner(resp.message || "请耐心等待，正在归集中", state.chain)
-      showToast(resp.message || "请耐心等待，正在归集中")
+      showJobBanner(resp.message || t("wallet.banner_wait"), state.chain)
+      showToast(resp.message || t("wallet.banner_wait"))
       loadState().catch((err) => showToast(err.message, true))
     }
 
@@ -1200,6 +1255,167 @@
     })
 
     loadState().catch((err) => showToast(err.message, true))
+  </script>
+
+  <script>
+    var I18N = {
+      "page.title": ["TronSight HD Wallet", "TronSight HD 钱包"],
+      "lang.label": ["Language", "语言"],
+      "wallet.subtitle": ["After logging in, enter Tron/BSC mnemonics to derive 10000 addresses each. All address-generation and balance results are written to local files. Page generated at: {time}", "登录后填写 Tron/BSC 助记词，各自派生 10000 个地址，地址生成结果与余额结果全部写入本地文件。页面生成时间：{time}"],
+      "wallet.nav_tron": ["Tron Balance Dashboard", "Tron 余额看板"],
+      "wallet.nav_bsc": ["BSC Balance Dashboard", "BSC 余额看板"],
+      "wallet.logout": ["Sign out", "退出登录"],
+      "wallet.mnemonic_config": ["Mnemonic Configuration", "助记词配置"],
+      "wallet.mnemonic_desc": ["After saving, click “Generate Addresses”; each click appends 200 addresses.", "保存后点击“生成地址”，每次点击追加生成 200 个地址。"],
+      "wallet.tron_mnemonic_label": ["Tron Mnemonic", "Tron 助记词"],
+      "wallet.bsc_mnemonic_label": ["BSC Mnemonic", "BSC 助记词"],
+      "wallet.mnemonic_ph": ["Enter 12 or 24 English words", "请输入 12 或 24 个英文单词"],
+      "wallet.tron_threshold_label": ["Tron USDT Collection Threshold", "Tron USDT 归集阈值"],
+      "wallet.bsc_threshold_label": ["BSC USDT Collection Threshold", "BSC USDT 归集阈值"],
+      "wallet.threshold_ph": ["e.g. 10", "例如 10"],
+      "wallet.save_btn": ["Save Mnemonics and Config", "保存助记词和配置"],
+      "wallet.sync_btn": ["Generate 200 Addresses", "生成 200 个地址"],
+      "wallet.status_idle": ["Task not started", "尚未开始任务"],
+      "wallet.sync_status_label": ["Current Chain Sync Status", "当前链区块同步状态"],
+      "wallet.hint_label": ["Dashboard Notes", "看板说明"],
+      "wallet.per_page_50": ["50 / page", "每页 50"],
+      "wallet.per_page_100": ["100 / page", "每页 100"],
+      "wallet.per_page_200": ["200 / page", "每页 200"],
+      "wallet.th_index": ["#", "序号"],
+      "wallet.th_address": ["Address", "地址"],
+      "wallet.th_mnemonic_tag": ["Mnemonic Tag", "助记词标识"],
+      "wallet.th_updated": ["Updated At", "更新时间"],
+      "wallet.th_actions": ["Actions", "操作"],
+      "wallet.prev_btn": ["Previous", "上一页"],
+      "wallet.next_btn": ["Next", "下一页"],
+      "wallet.sweep_warning": ["Risk notice: confirming the collection will trigger a real on-chain transaction. A wrong destination address, wrong chain, or insufficient gas may prevent assets from arriving as expected. Please verify again before executing.", "风险提示：确认归集后会发起真实链上交易，目标地址错误、链选错或手续费不足都可能导致资产无法按预期到账，请在执行前再次核对。"],
+      "wallet.cancel_btn": ["Cancel", "取消"],
+      "wallet.got_it_btn": ["Got it", "知道了"],
+      "wallet.hide_btn": ["Hide", "隐藏"],
+      "wallet.title_chain": ["TronSight {chain} Balance Dashboard", "TronSight {chain} 余额看板"],
+      "wallet.count_label": ["{chain} Addresses", "{chain} 地址数"],
+      "wallet.last_updated": ["Last updated: {time}", "最近更新时间：{time}"],
+      "wallet.asset_label": ["{chain} Total {asset} / USDT", "{chain} 总 {asset} / USDT"],
+      "wallet.asset_source": ["Source: {chain} MySQL results", "来源：{chain} MySQL 结果"],
+      "wallet.sched_running": ["{chain} block syncing", "{chain} 区块同步中"],
+      "wallet.sched_idle": ["{chain}：idle", "{chain}：空闲"],
+      "wallet.sched_at": ["Last {chain} block sync time: {time}", "上次 {chain} 区块同步时间：{time}"],
+      "wallet.synced_block": ["Current synced block height: {n}", "当前链已同步到区块高度：{n}"],
+      "wallet.latest_block": ["Latest chain block height / sync lag: {a} / {b}", "链上最新区块高度 / 同步差：{a} / {b}"],
+      "wallet.hint_extra": ["This page only shows {chain} chain assets and address results", "当前页面只展示 {chain} 链资产与地址结果"],
+      "wallet.sweep_btn_chain": ["Sweep {chain}", "{chain} 一键归集"],
+      "wallet.empty": ["No data", "暂无数据"],
+      "wallet.refreshing": ["Updating...", "更新中..."],
+      "wallet.refresh_btn": ["Refresh balance", "更新余额"],
+      "wallet.manual_sweep_btn": ["Manual sweep", "手动归集"],
+      "wallet.page_meta": ["Page {page} / {total}, {count} items total", "第 {page} / {total} 页，共 {count} 条"],
+      "wallet.banner_label": ["{chain} collecting", "{chain} 归集中"],
+      "wallet.banner_wait": ["Please wait, collecting...", "请耐心等待，正在归集中"],
+      "wallet.status_line_status": ["Status: {v}", "状态：{v}"],
+      "wallet.status_line_chain": ["Chain: {v}", "链：{v}"],
+      "wallet.status_line_progress": ["Progress: {a} / {b}", "进度：{a} / {b}"],
+      "wallet.status_line_info": ["Info: {v}", "信息：{v}"],
+      "wallet.status_line_error": ["Error: {v}", "错误：{v}"],
+      "wallet.status_line_updated": ["Updated: {v}", "更新时间：{v}"],
+      "wallet.dest_hint_empty": ["Please enter a valid {chain} collection address", "请输入有效的 {chain} 归集地址"],
+      "wallet.dest_hint_valid": ["{chain} address format is valid", "{chain} 地址格式校验通过"],
+      "wallet.dest_hint_invalid_bsc": ["Invalid address format. Please enter a 42-character BSC address starting with 0x.", "地址格式不正确，请输入 0x 开头的 42 位 BSC 地址"],
+      "wallet.dest_hint_invalid_tron": ["Invalid address format. Please enter a 34-character Tron address starting with T.", "地址格式不正确，请输入 T 开头的 34 位 Tron 地址"],
+      "wallet.dest_hint_checked": ["{chain} destination address passed format validation", "{chain} 目标地址已通过格式校验"],
+      "wallet.dest_label": ["{chain} Collection Address", "{chain} 归集地址"],
+      "wallet.dest_ph": ["Enter the {chain} collection address", "请输入 {chain} 归集地址"],
+      "wallet.sweep_title_manual": ["{chain} USDT Manual Collection", "{chain} USDT 手动归集"],
+      "wallet.sweep_title_auto": ["{chain} USDT One-click Collection", "{chain} USDT 一键归集"],
+      "wallet.sweep_title_manual_confirm": ["{chain} USDT Manual Collection Confirmation", "{chain} USDT 手动归集确认"],
+      "wallet.sweep_title_confirm": ["{chain} USDT Collection Confirmation", "{chain} USDT 归集确认"],
+      "wallet.sweep_sub_manual": ["Only the address {addr} will be collected. After entering the destination address, the system will first preview whether this record meets the conditions, then run the collection.", "当前只会归集地址 {addr}。请输入目标地址后，系统会先预览这条记录是否符合条件，再执行归集。"],
+      "wallet.sweep_sub_tron_desktop": ["Enter the destination address. The system will first preview the number of addresses with TRX ≥ 1 and USDT meeting the threshold, then run USDT collection after confirmation.", "请输入归集地址，系统会先预览 TRX 大于等于 1 且 USDT 达到阈值的地址数量，确认后执行 USDT 归集。"],
+      "wallet.sweep_sub_tron_web": ["Enter the destination address. The system will first preview the number of addresses with TRX ≥ 1 and USDT meeting the threshold; it will send energy once first, then run USDT collection.", "请输入归集地址，系统会先预览 TRX 大于等于 1 且 USDT 达到阈值的地址数量，执行时会先发能一次，再发起 USDT 归集。"],
+      "wallet.sweep_sub_other": ["Enter the destination address. The system will first preview the number of eligible addresses and the estimated total collection amount, then run after confirmation.", "请输入归集地址，系统会先预览符合阈值的地址数量和预计归集总额，确认后再执行。"],
+      "wallet.preview_sub": ["Please double-check the destination address, threshold and estimated total collection amount. The collection task starts immediately after confirmation.", "请再次核对归集目标地址、阈值和预计归集总额，确认后将立即启动归集任务。"],
+      "wallet.preview_source": ["Source address", "源地址"],
+      "wallet.preview_dest": ["Destination address", "目标地址"],
+      "wallet.preview_threshold": ["Collection threshold", "归集阈值"],
+      "wallet.preview_eligible": ["Eligible addresses", "符合地址数"],
+      "wallet.preview_total": ["Estimated total", "预计归集总额"],
+      "wallet.confirm_sweep_btn": ["Confirm collection", "确认归集"],
+      "wallet.result_done": ["Collection complete", "归集完毕"],
+      "wallet.result_failed": ["Collection failed", "归集失败"],
+      "wallet.result_done_sub": ["The collection task has been completed.", "当前归集任务已处理完成。"],
+      "wallet.result_failed_sub": ["The collection task has ended. Please check the failure reason.", "当前归集任务已结束，请检查失败原因。"],
+      "wallet.row_status": ["Status", "状态"],
+      "wallet.row_chain": ["Chain", "链"],
+      "wallet.row_result": ["Result", "结果"],
+      "wallet.row_error": ["Error reason", "错误原因"],
+      "wallet.toast_saved": ["Saved encrypted to a local file", "已加密保存在本地文件"],
+      "wallet.toast_sync_started": ["Address generation task started", "地址生成任务已启动"],
+      "wallet.toast_refresh_ok": ["Address balance updated successfully", "地址余额更新成功"],
+      "wallet.toast_action_ok": ["{action} succeeded", "{action}成功"],
+      "wallet.toast_need_dest": ["Please enter the collection address", "请输入归集地址"],
+      "wallet.toast_dest_invalid": ["Invalid collection address format", "归集地址格式不正确"],
+      "wallet.toast_no_preview": ["Collection preview not found, please re-enter", "归集预览不存在，请重新输入"]
+    };
+
+    var lang = window.__LANG === 'zh' ? 'zh' : 'en';
+
+    function t(k) {
+      var e = I18N[k];
+      return e ? (lang === 'zh' ? e[1] : e[0]) : k;
+    }
+
+    function tf(k, map) {
+      var s = t(k);
+      for (var p in map) {
+        s = s.split('{' + p + '}').join(map[p]);
+      }
+      return s;
+    }
+
+    function applyLang() {
+      document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      document.documentElement.setAttribute('data-lang', lang);
+      document.title = t('page.title');
+      document.querySelectorAll('[data-i18n]').forEach(function(el){
+        var key = el.getAttribute('data-i18n');
+        if (el.hasAttribute('data-generated-at')) {
+          el.textContent = tf(key, { time: el.getAttribute('data-generated-at') });
+          return;
+        }
+        el.textContent = t(key);
+      });
+      document.querySelectorAll('[data-i18n-ph]').forEach(function(el){
+        el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph')));
+      });
+      document.querySelectorAll('[data-i18n-title]').forEach(function(el){
+        el.setAttribute('title', t(el.getAttribute('data-i18n-title')));
+      });
+      document.querySelectorAll('[data-i18n-aria]').forEach(function(el){
+        el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
+      });
+      document.querySelectorAll('.lang-switch button').forEach(function(btn){
+        var on = btn.getAttribute('data-lang') === lang;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+
+    function setLang(next) {
+      lang = next === 'zh' ? 'zh' : 'en';
+      window.__LANG = lang;
+      try { localStorage.setItem('tronsight_lang', lang); } catch(e) {}
+      applyLang();
+      window.dispatchEvent(new Event('langchange'));
+    }
+
+    document.querySelectorAll('.lang-switch button').forEach(function(btn){
+      btn.addEventListener('click', function(){ setLang(btn.getAttribute('data-lang')); });
+    });
+
+    applyLang();
+
+    window.addEventListener('langchange', function(){
+      try { loadState().catch(function(){}); } catch(e) {}
+    });
   </script>
 </body>
 </html>

@@ -1,24 +1,51 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Tron 监控后台</title>
+  <script>
+    (function(){
+      try{
+        var q = null;
+        try { q = new URLSearchParams(location.search).get('lang'); } catch(e) {}
+        var s = null;
+        try { s = localStorage.getItem('tronsight_lang'); } catch(e) {}
+        var lang = (q === 'zh' || q === 'en') ? q : (s === 'zh' || s === 'en') ? s : 'en';
+        if (q === 'zh' || q === 'en') { try { localStorage.setItem('tronsight_lang', q); } catch(e) {} }
+        window.__LANG = lang;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+        document.documentElement.setAttribute('data-lang', lang);
+        document.title = lang === 'zh' ? 'Tron 监控后台' : 'Tron Monitor';
+      }catch(e){}
+    })();
+  </script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <style>
     :root {
       color-scheme: light;
-      --bg: #f3f6fb;
-      --card: #ffffff;
-      --card-soft: #f8fafc;
-      --line: #e5e7eb;
-      --text: #111827;
-      --subtext: #6b7280;
-      --blue: #2563eb;
-      --blue-soft: #eff6ff;
-      --btn: #f9fafb;
-      --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
-      --radius: 18px;
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --raised: #eceff4;
+      --ink: #111827;
+      --ink-2: #4b5565;
+      --ink-3: #6b7487;
+      --line: rgba(17, 24, 39, 0.08);
+      --line-strong: rgba(17, 24, 39, 0.14);
+      --row-hover: rgba(17, 24, 39, 0.025);
+      --accent: #1f6feb;
+      --accent-hover: #1a5fd0;
+      --accent-soft: #eaf1fd;
+      --series-quiet: #94a3b8;
+      --danger: #be123c;
+      --pos: #16a34a;
+      --r-card: 12px;
+      --r-ctrl: 9px;
+      --r-dialog: 14px;
+      --sh-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(15, 23, 42, 0.05);
+      --sh-pop: 0 16px 48px rgba(15, 23, 42, 0.16);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, "JetBrains Mono", monospace;
     }
 
     * {
@@ -27,214 +54,204 @@
 
     body {
       margin: 0;
+      min-height: 100vh;
       background: var(--bg);
-      color: var(--text);
+      color: var(--ink);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    :where(a, button, input, select, textarea):focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
 
     .page {
       width: 100%;
-      max-width: 1240px;
+      max-width: 1400px;
       margin: 0 auto;
-      padding: 20px 14px 32px;
+      padding: 24px 32px 40px;
     }
 
-    .topbar {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-
-    .brand-head {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      min-width: 0;
-      padding: 12px 14px;
-      border-radius: 20px;
-      background: linear-gradient(135deg, rgba(20, 24, 40, 0.94), rgba(8, 12, 24, 0.88));
-      border: 1px solid rgba(105, 120, 255, 0.16);
-      box-shadow: 0 0 0 1px rgba(255, 0, 153, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 0 22px rgba(23, 241, 255, 0.08);
-    }
-
-    .brand-logo {
-      width: 56px;
-      height: 56px;
-      border-radius: 16px;
-      object-fit: cover;
-      box-shadow: 0 0 0 1px rgba(255, 0, 153, 0.24), 0 0 24px rgba(0, 245, 255, 0.28), 0 0 38px rgba(255, 0, 153, 0.14), 0 10px 24px rgba(15, 23, 42, 0.22);
-      background: #0b1120;
-      flex-shrink: 0;
-    }
-
-    .title {
-      margin: 0;
-      font-size: 28px;
-      line-height: 1.2;
-      font-weight: 700;
-      color: #f5f7ff;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      text-shadow: -1px 0 rgba(255, 46, 166, 0.68), 1px 0 rgba(23, 241, 255, 0.68), 0 0 18px rgba(23, 241, 255, 0.16);
-    }
-
-    .subtitle {
-      margin: 8px 0 0;
-      color: #98a5c4;
-      font-size: 14px;
-      line-height: 1.5;
-    }
-
-    .logout-btn {
-      border: 1px solid var(--line);
-      background: var(--card);
-      color: var(--text);
-      border-radius: 12px;
-      padding: 10px 14px;
-      font-size: 14px;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-
+    /* ---------- Header actions ---------- */
     .top-actions {
       display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      justify-content: flex-end;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
     }
 
     .link-btn {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
-      text-decoration: none;
-      border: 1px solid var(--line);
-      background: var(--card);
-      color: var(--text);
-      border-radius: 12px;
-      padding: 10px 14px;
-      font-size: 14px;
+      gap: 7px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: var(--r-ctrl);
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+      font-size: 13px;
+      font-weight: 500;
       white-space: nowrap;
+      text-decoration: none;
+      transition: background-color 0.14s var(--ease), color 0.14s var(--ease);
     }
 
+    .link-btn::after {
+      content: "\2192";
+      font-size: 13px;
+      opacity: 0.7;
+    }
+
+    .link-btn:hover {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* ---------- Header ---------- */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+
+    .brand-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .title {
+      margin: 0;
+      font-size: 19px;
+      line-height: 1.3;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .subtitle {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 4px 0 0;
+      color: var(--ink-3);
+      font-size: 13px;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--ink-3);
+      flex-shrink: 0;
+    }
+
+    .subtitle .sep {
+      color: var(--line-strong);
+    }
+
+    .subtitle time {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-2);
+    }
+
+    .logout-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 36px;
+      padding: 0 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-ctrl);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      white-space: nowrap;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease);
+    }
+
+    .logout-btn:hover {
+      background: var(--raised);
+    }
+
+    /* ---------- Summary ---------- */
     .summary {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
+      gap: 16px;
       margin-bottom: 16px;
     }
 
     .summary-card {
-      background: var(--card);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 16px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-card);
+      box-shadow: var(--sh-card);
+      padding: 18px 20px;
     }
 
     .summary-label {
-      color: var(--subtext);
+      color: var(--ink-3);
       font-size: 13px;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
 
     .summary-value {
-      font-size: 24px;
-      font-weight: 700;
-      line-height: 1.2;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 25px;
+      font-weight: 600;
+      line-height: 1.15;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      word-break: break-word;
     }
 
+    /* ---------- Chart ---------- */
     .chart-card {
-      background: var(--card);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 16px;
-      margin-bottom: 16px;
-    }
-
-    .add-card {
-      background: var(--card);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 16px;
-      margin-bottom: 16px;
-    }
-
-    .add-head {
-      margin-bottom: 12px;
-    }
-
-    .add-title {
-      margin: 0 0 6px;
-      font-size: 18px;
-      font-weight: 700;
-    }
-
-    .add-subtitle {
-      margin: 0;
-      color: var(--subtext);
-      font-size: 13px;
-      line-height: 1.6;
-    }
-
-    .add-form {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 12px;
-      align-items: end;
-    }
-
-    .add-label {
-      display: block;
-      margin-bottom: 8px;
-      color: var(--subtext);
-      font-size: 13px;
-    }
-
-    .add-textarea {
-      width: 100%;
-      min-height: 88px;
+      background: var(--surface);
       border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 12px 14px;
-      font-size: 14px;
-      line-height: 1.6;
-      resize: vertical;
-      font-family: inherit;
-      background: #fff;
-      color: var(--text);
-    }
-
-    .add-submit {
-      min-width: 120px;
-      min-height: 44px;
-      border: 1px solid var(--line);
-      background: var(--blue);
-      color: #fff;
-      border-radius: 12px;
-      padding: 10px 14px;
-      font-size: 14px;
-      cursor: pointer;
+      border-radius: var(--r-card);
+      box-shadow: var(--sh-card);
+      padding: 20px;
+      margin-bottom: 16px;
     }
 
     .chart-head {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 12px;
+      gap: 16px;
+      margin-bottom: 16px;
     }
 
     .chart-title {
-      margin: 0 0 6px;
-      font-size: 18px;
-      font-weight: 700;
+      margin: 0 0 4px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink);
     }
 
     .chart-subtitle {
       margin: 0;
-      color: var(--subtext);
+      color: var(--ink-3);
       font-size: 13px;
       line-height: 1.6;
     }
@@ -245,16 +262,120 @@
     }
 
     .chart-canvas {
+      display: block;
       width: 100%;
       height: 280px;
-      display: block;
     }
 
+    /* ---------- Toolbar ---------- */
+    .batch-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-card);
+      box-shadow: var(--sh-card);
+    }
+
+    .batch-info {
+      color: var(--ink-2);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .batch-info span {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+
+    .batch-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sort-form,
+    .search-form {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sort-label {
+      color: var(--ink-3);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .sort-select,
+    .search-input {
+      height: 36px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: var(--r-ctrl);
+      padding: 0 12px;
+      font-family: inherit;
+      font-size: 13px;
+      transition: border-color 0.14s var(--ease), box-shadow 0.14s var(--ease);
+    }
+
+    .sort-select {
+      min-width: 160px;
+    }
+
+    .search-input {
+      min-width: 240px;
+    }
+
+    .sort-select:focus,
+    .search-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 36px;
+      padding: 0 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-ctrl);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease);
+    }
+
+    .btn:hover {
+      background: var(--raised);
+    }
+
+    .btn:disabled {
+      color: var(--ink-3);
+      background: var(--raised);
+      cursor: not-allowed;
+    }
+
+    /* ---------- Table ---------- */
     .desktop-table {
-      display: block;
-      background: var(--card);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-card);
+      box-shadow: var(--sh-card);
       overflow: hidden;
     }
 
@@ -268,42 +389,66 @@
       border-collapse: collapse;
     }
 
-    th, td {
-      padding: 16px;
+    th,
+    td {
+      padding: 13px 16px;
       border-bottom: 1px solid var(--line);
       text-align: left;
-      font-size: 14px;
+      font-size: 13.5px;
       vertical-align: middle;
     }
 
     th {
-      background: var(--card-soft);
-      color: #475569;
-      font-weight: 600;
+      background: var(--raised);
+      color: var(--ink-3);
+      font-size: 12.5px;
+      font-weight: 500;
       white-space: nowrap;
+    }
+
+    tbody tr {
+      transition: background-color 0.12s var(--ease);
+    }
+
+    tbody tr:hover td {
+      background: var(--row-hover);
     }
 
     tr:last-child td {
       border-bottom: none;
     }
 
+    .desktop-table th:nth-child(3),
+    .desktop-table th:nth-child(4),
+    .desktop-table th:nth-child(5),
+    .desktop-table td:nth-child(3),
+    .desktop-table td:nth-child(4),
+    .desktop-table td:nth-child(5) {
+      text-align: right;
+    }
+
     .address {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: var(--mono);
+      font-size: 13px;
       word-break: break-all;
     }
 
     .address-link {
-      color: var(--blue);
+      color: var(--ink);
       text-decoration: none;
     }
 
     .address-link:hover {
+      color: var(--accent);
       text-decoration: underline;
+      text-underline-offset: 3px;
     }
 
     .num {
+      font-family: var(--mono);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
+      color: var(--ink-2);
     }
 
     .actions {
@@ -312,109 +457,50 @@
       gap: 8px;
     }
 
-    .btn {
-      border: 1px solid var(--line);
-      background: var(--btn);
-      color: #374151;
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 13px;
-      cursor: pointer;
-    }
-
-    .batch-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-      padding: 14px 16px;
-      background: var(--card);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-    }
-
-    .batch-info {
-      color: var(--subtext);
-      font-size: 14px;
-      line-height: 1.5;
-    }
-
-    .batch-actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .sort-form {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .search-form {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .sort-label {
-      color: var(--subtext);
-      font-size: 14px;
-      white-space: nowrap;
-    }
-
-    .sort-select {
-      min-width: 180px;
-      border: 1px solid var(--line);
-      background: #fff;
-      color: var(--text);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 14px;
-    }
-
-    .search-input {
-      min-width: 260px;
-      border: 1px solid var(--line);
-      background: #fff;
-      color: var(--text);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 14px;
-    }
-
-    .search-link {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 40px;
-      text-decoration: none;
-    }
-
     .check-cell {
       width: 48px;
       text-align: center;
     }
 
     .check-input {
-      width: 18px;
-      height: 18px;
+      width: 15px;
+      height: 15px;
+      margin: 0;
+      accent-color: var(--accent);
       cursor: pointer;
+      vertical-align: middle;
     }
 
+    .balance-link {
+      border: 0;
+      padding: 0;
+      background: transparent;
+      color: var(--ink);
+      font: inherit;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      text-decoration: underline;
+      text-decoration-color: var(--line-strong);
+      text-underline-offset: 3px;
+      transition: color 0.14s var(--ease), text-decoration-color 0.14s var(--ease);
+    }
+
+    .balance-link:hover {
+      color: var(--accent);
+      text-decoration-color: var(--accent);
+    }
+
+    /* ---------- Mobile list ---------- */
     .mobile-list {
       display: none;
       gap: 12px;
     }
 
     .wallet-card {
-      background: var(--card);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-card);
+      box-shadow: var(--sh-card);
       padding: 16px;
     }
 
@@ -434,8 +520,8 @@
     }
 
     .wallet-address {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 14px;
+      font-family: var(--mono);
+      font-size: 13px;
       line-height: 1.5;
       word-break: break-all;
     }
@@ -443,12 +529,12 @@
     .tag {
       flex-shrink: 0;
       align-self: flex-start;
-      background: var(--blue-soft);
-      color: var(--blue);
-      border-radius: 999px;
-      padding: 6px 10px;
+      padding: 3px 8px;
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      background: var(--raised);
+      color: var(--ink-2);
       font-size: 12px;
-      font-weight: 600;
     }
 
     .grid {
@@ -459,67 +545,85 @@
     }
 
     .field {
-      background: var(--card-soft);
-      border-radius: 14px;
+      background: var(--raised);
+      border-radius: 8px;
       padding: 12px;
     }
 
     .field-label {
-      color: var(--subtext);
+      color: var(--ink-3);
       font-size: 12px;
       margin-bottom: 6px;
     }
 
     .field-value {
-      font-size: 16px;
-      font-weight: 700;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 15px;
+      font-weight: 600;
       line-height: 1.4;
+      color: var(--ink);
       word-break: break-word;
     }
 
     .field-value.time {
-      font-size: 14px;
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-2);
     }
 
     .mobile-actions {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
     }
 
     .mobile-actions .btn {
       width: 100%;
-      min-height: 40px;
-      padding: 10px 8px;
     }
 
-    .balance-link {
-      border: 0;
-      padding: 0;
-      background: transparent;
-      color: var(--blue);
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer;
-      text-decoration: underline;
-      text-decoration-color: rgba(37, 99, 235, 0.35);
-      text-underline-offset: 3px;
-    }
-
-    .transfer-mask {
+    /* ---------- Overlays ---------- */
+    .transfer-mask,
+    .confirm-mask,
+    .completion-mask,
+    .mnemonic-mask {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.52);
       display: none;
       align-items: center;
       justify-content: center;
       padding: 16px;
+      background: rgba(15, 23, 42, 0.44);
+    }
+
+    .transfer-mask {
       z-index: 1300;
     }
 
-    .transfer-mask.show {
+    .confirm-mask {
+      z-index: 1200;
+    }
+
+    .completion-mask,
+    .mnemonic-mask {
+      z-index: 1250;
+    }
+
+    .transfer-mask.show,
+    .confirm-mask.show,
+    .completion-mask.show,
+    .mnemonic-mask.show {
       display: flex;
+    }
+
+    .transfer-dialog,
+    .confirm-dialog,
+    .completion-dialog,
+    .mnemonic-dialog {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-dialog);
+      box-shadow: var(--sh-pop);
     }
 
     .transfer-dialog {
@@ -528,9 +632,24 @@
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      background: #fff;
-      border-radius: 22px;
-      box-shadow: 0 28px 80px rgba(15, 23, 42, 0.24);
+    }
+
+    .confirm-dialog {
+      width: 100%;
+      max-width: 380px;
+      padding: 20px;
+    }
+
+    .completion-dialog {
+      width: 100%;
+      max-width: 400px;
+      padding: 20px;
+    }
+
+    .mnemonic-dialog {
+      width: 100%;
+      max-width: 460px;
+      padding: 20px;
     }
 
     .transfer-head {
@@ -542,29 +661,55 @@
       border-bottom: 1px solid var(--line);
     }
 
+    .transfer-title,
+    .confirm-title,
+    .completion-title,
+    .mnemonic-title {
+      margin: 0 0 8px;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
     .transfer-title {
       margin: 0;
-      font-size: 18px;
-      font-weight: 700;
+    }
+
+    .transfer-meta,
+    .confirm-text,
+    .completion-text,
+    .mnemonic-text {
+      margin: 0;
+      color: var(--ink-2);
+      font-size: 13.5px;
+      line-height: 1.7;
+      word-break: break-word;
     }
 
     .transfer-meta {
-      margin: 8px 0 0;
-      color: var(--subtext);
-      font-size: 13px;
-      line-height: 1.6;
-      word-break: break-all;
+      margin-top: 6px;
+    }
+
+    .mnemonic-text {
+      margin-bottom: 12px;
     }
 
     .transfer-close {
-      border: 1px solid var(--line);
-      background: var(--btn);
-      color: var(--text);
-      border-radius: 12px;
-      padding: 10px 14px;
-      font-size: 14px;
-      cursor: pointer;
       flex-shrink: 0;
+      height: 36px;
+      padding: 0 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-ctrl);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background-color 0.14s var(--ease);
+    }
+
+    .transfer-close:hover {
+      background: var(--raised);
     }
 
     .transfer-toolbar {
@@ -578,28 +723,38 @@
 
     .transfer-tabs {
       display: inline-flex;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 6px;
+      padding: 3px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--raised);
     }
 
     .transfer-tab {
-      border: 1px solid var(--line);
-      background: #fff;
-      color: var(--text);
-      border-radius: 999px;
-      padding: 8px 14px;
-      font-size: 14px;
+      height: 30px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--ink-2);
+      font-family: inherit;
+      font-size: 13px;
       cursor: pointer;
+      transition: background-color 0.14s var(--ease), color 0.14s var(--ease);
+    }
+
+    .transfer-tab:hover {
+      color: var(--ink);
     }
 
     .transfer-tab.active {
-      background: var(--blue);
-      border-color: var(--blue);
-      color: #fff;
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
     }
 
     .transfer-summary {
-      color: var(--subtext);
+      color: var(--ink-3);
       font-size: 13px;
     }
 
@@ -611,10 +766,10 @@
 
     .transfer-loading,
     .transfer-empty {
-      padding: 42px 16px;
+      padding: 44px 16px;
       text-align: center;
-      color: var(--subtext);
-      font-size: 14px;
+      color: var(--ink-3);
+      font-size: 13.5px;
     }
 
     .transfer-table-wrap {
@@ -625,15 +780,28 @@
       min-width: 900px;
     }
 
+    .transfer-table th:nth-child(1),
+    .transfer-table th:nth-child(2),
+    .transfer-table th:nth-child(3),
+    .transfer-table td:nth-child(1),
+    .transfer-table td:nth-child(2),
+    .transfer-table td:nth-child(3) {
+      text-align: right;
+    }
+
     .transfer-table .mono {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: var(--mono);
+      font-size: 12.5px;
       word-break: break-all;
+      color: var(--ink-2);
     }
 
     .transfer-table .amount {
+      font-family: var(--mono);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
-      font-weight: 700;
+      font-weight: 600;
+      color: var(--ink);
     }
 
     .transfer-table .status {
@@ -641,12 +809,12 @@
       align-items: center;
       justify-content: center;
       min-width: 52px;
-      padding: 4px 8px;
-      border-radius: 999px;
-      background: var(--blue-soft);
-      color: var(--blue);
+      padding: 2px 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--raised);
+      color: var(--ink-2);
       font-size: 12px;
-      font-weight: 700;
     }
 
     .transfer-pager {
@@ -660,264 +828,120 @@
     }
 
     .transfer-pager-info {
-      color: var(--subtext);
+      color: var(--ink-3);
       font-size: 13px;
-      line-height: 1.5;
     }
 
-    .transfer-pager-actions {
+    .transfer-pager-actions,
+    .confirm-actions,
+    .completion-actions,
+    .mnemonic-actions {
       display: flex;
+      justify-content: flex-end;
       gap: 8px;
       flex-wrap: wrap;
     }
 
-    .transfer-pager-btn {
-      border: 1px solid var(--line);
-      background: #fff;
-      color: var(--text);
-      border-radius: 10px;
-      padding: 9px 14px;
-      font-size: 14px;
+    .confirm-actions,
+    .completion-actions,
+    .mnemonic-actions {
+      margin-top: 20px;
+    }
+
+    .transfer-pager-btn,
+    .confirm-btn {
+      height: 36px;
+      min-width: 88px;
+      padding: 0 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-ctrl);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
       cursor: pointer;
+      transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease);
+    }
+
+    .transfer-pager-btn:hover,
+    .confirm-btn:hover {
+      background: var(--raised);
     }
 
     .transfer-pager-btn:disabled {
+      color: var(--ink-3);
+      background: var(--raised);
       cursor: not-allowed;
-      color: #9ca3af;
-      background: #f3f4f6;
-    }
-
-    .toast {
-      position: fixed;
-      left: 50%;
-      bottom: 22px;
-      transform: translateX(-50%) translateY(20px);
-      min-width: 220px;
-      max-width: calc(100vw - 28px);
-      padding: 12px 16px;
-      border-radius: 14px;
-      background: rgba(17, 24, 39, 0.92);
-      color: #fff;
-      font-size: 14px;
-      line-height: 1.5;
-      text-align: center;
-      opacity: 0;
-      pointer-events: none;
-      transition: all 0.2s ease;
-      z-index: 999;
-    }
-
-    .toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
-
-    .confirm-mask {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.42);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 1200;
-    }
-
-    .confirm-mask.show {
-      display: flex;
-    }
-
-    .confirm-dialog {
-      width: 100%;
-      max-width: 380px;
-      background: #fff;
-      border-radius: 18px;
-      box-shadow: 0 18px 48px rgba(15, 23, 42, 0.18);
-      padding: 18px;
-    }
-
-    .confirm-title {
-      margin: 0 0 8px;
-      font-size: 18px;
-      font-weight: 700;
-      color: var(--text);
-    }
-
-    .confirm-text {
-      margin: 0;
-      color: var(--subtext);
-      font-size: 14px;
-      line-height: 1.7;
-      word-break: break-word;
-    }
-
-    .confirm-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
-      margin-top: 18px;
-    }
-
-    .confirm-btn {
-      min-width: 88px;
-      border-radius: 12px;
-      padding: 10px 14px;
-      font-size: 14px;
-      cursor: pointer;
-      border: 1px solid var(--line);
-      background: #fff;
-      color: var(--text);
     }
 
     .confirm-btn.danger {
-      background: #dc2626;
-      border-color: #dc2626;
-      color: #fff;
+      border-color: var(--danger);
+      background: var(--danger);
+      color: #ffffff;
     }
 
-    .completion-mask {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.42);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 1250;
-    }
-
-    .completion-mask.show {
-      display: flex;
-    }
-
-    .completion-dialog {
-      width: 100%;
-      max-width: 400px;
-      background: #fff;
-      border-radius: 18px;
-      box-shadow: 0 18px 48px rgba(15, 23, 42, 0.18);
-      padding: 18px;
+    .confirm-btn.danger:hover {
+      background: #a51033;
+      border-color: #a51033;
     }
 
     .completion-badge {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      background: rgba(37, 99, 235, 0.1);
-      color: #2563eb;
-      font-size: 13px;
-      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+      font-size: 12px;
       margin-bottom: 12px;
     }
 
     .completion-badge::before {
       content: "";
-      width: 8px;
-      height: 8px;
+      width: 6px;
+      height: 6px;
       border-radius: 999px;
       background: currentColor;
-      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
-    }
-
-    .completion-title {
-      margin: 0 0 8px;
-      font-size: 18px;
-      font-weight: 700;
-      color: var(--text);
-    }
-
-    .completion-text {
-      margin: 0;
-      color: var(--subtext);
-      font-size: 14px;
-      line-height: 1.7;
-      word-break: break-word;
-    }
-
-    .completion-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
-      margin-top: 18px;
-    }
-
-    .mnemonic-mask {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.48);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 1250;
-    }
-
-    .mnemonic-mask.show {
-      display: flex;
-    }
-
-    .mnemonic-dialog {
-      width: 100%;
-      max-width: 460px;
-      background: #fff;
-      border-radius: 18px;
-      box-shadow: 0 18px 48px rgba(15, 23, 42, 0.18);
-      padding: 18px;
-    }
-
-    .mnemonic-title {
-      margin: 0 0 8px;
-      font-size: 18px;
-      font-weight: 700;
-      color: var(--text);
-    }
-
-    .mnemonic-text {
-      margin: 0 0 12px;
-      color: var(--subtext);
-      font-size: 14px;
-      line-height: 1.7;
     }
 
     .mnemonic-textarea {
       width: 100%;
       min-height: 120px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-ctrl);
       padding: 12px 14px;
-      font-size: 14px;
+      font-family: inherit;
+      font-size: 13.5px;
       line-height: 1.7;
       resize: vertical;
-      background: #fff;
-      color: var(--text);
-      font-family: inherit;
+      background: var(--surface);
+      color: var(--ink);
+      transition: border-color 0.14s var(--ease), box-shadow 0.14s var(--ease);
+    }
+
+    .mnemonic-textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
     }
 
     .mnemonic-error {
       min-height: 20px;
       margin-top: 10px;
-      color: #dc2626;
+      color: var(--danger);
       font-size: 13px;
-      line-height: 1.5;
-    }
-
-    .mnemonic-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
-      margin-top: 18px;
     }
 
     .empty {
-      background: var(--card);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-card);
+      box-shadow: var(--sh-card);
       text-align: center;
-      padding: 52px 16px;
-      color: var(--subtext);
-      font-size: 14px;
+      padding: 56px 16px;
+      color: var(--ink-3);
+      font-size: 13.5px;
     }
 
     .pager {
@@ -925,17 +949,24 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-top: 14px;
+      margin-top: 16px;
       padding: 14px 16px;
-      background: var(--card);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-card);
+      box-shadow: var(--sh-card);
     }
 
     .pager-info {
-      color: var(--subtext);
-      font-size: 14px;
-      line-height: 1.5;
+      color: var(--ink-2);
+      font-size: 13px;
+    }
+
+    .pager-info b {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      color: var(--ink);
     }
 
     .pager-actions {
@@ -948,20 +979,58 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      text-decoration: none;
       min-width: 84px;
-      border: 1px solid var(--line);
-      background: var(--card);
-      color: var(--text);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 14px;
+      height: 36px;
+      padding: 0 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-ctrl);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      text-decoration: none;
+      transition: background-color 0.14s var(--ease);
+    }
+
+    .pager-btn:hover {
+      background: var(--raised);
     }
 
     .pager-btn.disabled {
-      color: #9ca3af;
-      background: #f3f4f6;
+      color: var(--ink-3);
+      background: var(--raised);
       pointer-events: none;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(16px);
+      min-width: 220px;
+      max-width: calc(100vw - 32px);
+      padding: 11px 16px;
+      border-radius: 10px;
+      background: rgba(17, 24, 39, 0.94);
+      color: #ffffff;
+      font-size: 13px;
+      line-height: 1.5;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s var(--ease), transform 0.18s var(--ease);
+      z-index: 999;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 1100px) {
+      .page {
+        padding: 20px 20px 32px;
+      }
     }
 
     @media (max-width: 860px) {
@@ -972,10 +1041,11 @@
       .topbar {
         flex-direction: column;
         align-items: stretch;
+        gap: 12px;
       }
 
-      .title {
-        font-size: 24px;
+      .top-actions {
+        flex-wrap: wrap;
       }
 
       .summary {
@@ -992,10 +1062,7 @@
     }
 
     @media (max-width: 480px) {
-      .grid {
-        grid-template-columns: 1fr;
-      }
-
+      .grid,
       .mobile-actions {
         grid-template-columns: 1fr;
       }
@@ -1017,10 +1084,6 @@
         justify-content: space-between;
       }
 
-      .add-form {
-        grid-template-columns: 1fr;
-      }
-
       .transfer-head,
       .transfer-toolbar,
       .transfer-pager {
@@ -1040,58 +1103,81 @@
         width: 100%;
       }
     }
+
+    .lang-switch{display:inline-flex;align-items:center;height:36px;padding:2px;gap:2px;border:1px solid var(--line-strong);border-radius:var(--r-ctrl);background:var(--surface);}
+    .lang-switch button{appearance:none;border:0;background:transparent;color:var(--ink-2);font-family:inherit;font-size:12.5px;line-height:1;height:30px;min-width:34px;padding:0 8px;border-radius:calc(var(--r-ctrl) - 3px);cursor:pointer;transition:background-color .14s var(--ease),color .14s var(--ease);}
+    .lang-switch button:hover{color:var(--ink);}
+    .lang-switch button.active{background:var(--accent-soft);color:var(--accent-hover);font-weight:600;}
   </style>
 </head>
 <body>
   <div class="page">
     <div class="topbar">
       <div class="brand-head">
-        <img
-          class="brand-logo"
-          src="https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=dark%20cyberpunk%20nightclub%20logo%2C%20glowing%20wireframe%20hexagon%20blockchain%20symbol%2C%20neon%20magenta%20and%20cyan%20glitch%20effect%2C%20black%20background%2C%20sharp%20futuristic%20lines%2C%20punk%20tech%20branding%2C%20clean%20centered%20icon%2C%20no%20text%2C%20bold%20high%20contrast&image_size=square_hd"
-          alt="TronSight Logo">
+        <svg class="brand-logo" viewBox="0 0 64 64" role="img" aria-label="TronSight">
+          <defs>
+            <linearGradient id="tronSightMark" x1="9.6" y1="6.4" x2="54.4" y2="57.6" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#5c8dff"/>
+              <stop offset="1" stop-color="#28e0b2"/>
+            </linearGradient>
+          </defs>
+          <rect width="64" height="64" rx="14" fill="#07111f"/>
+          <rect x="4" y="4" width="56" height="56" rx="12" fill="none" stroke="url(#tronSightMark)" stroke-width="1.8" opacity="0.5"/>
+          <path d="M32 13.6L47.2 22.4V40L32 48.8L16.8 40V22.4Z" fill="none" stroke="url(#tronSightMark)" stroke-width="3.2" stroke-linejoin="round"/>
+          <circle cx="32" cy="31.2" r="4.8" fill="url(#tronSightMark)"/>
+        </svg>
         <div>
-          <h1 class="title">Tron 监控后台</h1>
-          <p class="subtitle">地址余额看板 | 页面生成时间：{{ .GeneratedAt }}</p>
+          <h1 class="title" data-i18n="dash.title">Tron 监控后台</h1>
+          <p class="subtitle">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span data-i18n="dash.subtitle_live">实时</span>
+            <span class="sep">·</span>
+            <span data-i18n="dash.subtitle_board">地址余额看板</span>
+            <span class="sep">·</span>
+            <time datetime="{{ .GeneratedAt }}">{{ .GeneratedAt }}</time>
+          </p>
         </div>
       </div>
       <div class="top-actions">
-        <a class="link-btn" href="/bsc">BSC币安链监控平台</a>
-        <a class="link-btn" href="/docs">API 文档</a>
+        <div class="lang-switch" role="group" data-i18n-aria="lang.label" aria-label="语言">
+          <button type="button" data-lang="zh">中</button>
+          <button type="button" data-lang="en">EN</button>
+        </div>
+        <a class="link-btn" href="/bsc" data-i18n="dash.link_bsc">BSC 币安链监控平台</a>
         <form method="post" action="/logout">
-          <button class="logout-btn" type="submit">退出登录</button>
+          <button class="logout-btn" type="submit" data-i18n="dash.logout">退出登录</button>
         </form>
       </div>
     </div>
 
     <div class="summary">
       <div class="summary-card">
-        <div class="summary-label">监控地址数</div>
+        <div class="summary-label" data-i18n="dash.summary_monitored">监控地址数</div>
         <div class="summary-value">{{ .TotalCount }}</div>
       </div>
       <div class="summary-card">
-        <div class="summary-label">Tron 链 USDT 总金额</div>
+        <div class="summary-label" data-i18n="dash.summary_tron_usdt">Tron 链 USDT 总金额</div>
         <div class="summary-value">{{ .TronUSDTTotal }}</div>
       </div>
       <div class="summary-card">
-        <div class="summary-label">BSC 链 USDT 总金额</div>
+        <div class="summary-label" data-i18n="dash.summary_bsc_usdt">BSC 链 USDT 总金额</div>
         <div class="summary-value">{{ .BSCUSDTTotal }}</div>
       </div>
       <div class="summary-card" hidden>
-        <div class="summary-label">显示模式</div>
+        <div class="summary-label" data-i18n="dash.summary_display_mode">显示模式</div>
         <div class="summary-value">H5</div>
       </div>
       <div class="summary-card" hidden>
-        <div class="summary-label">页面状态</div>
-        <div class="summary-value">运行中</div>
+        <div class="summary-label" data-i18n="dash.summary_page_status">页面状态</div>
+        <div class="summary-value" data-i18n="dash.summary_running">运行中</div>
       </div>
     </div>
 
     <div class="chart-card">
       <div class="chart-head">
         <div>
-          <h2 class="chart-title">每日发能和激活柱状图</h2>
-          <p class="chart-subtitle">横轴按日期，纵轴按次数累计。蓝色为发能次数，橙色为激活次数，点击柱子可查看当天数值。</p>
+          <h2 class="chart-title" data-i18n="dash.chart_title">每日发能和激活柱状图</h2>
+          <p class="chart-subtitle" data-i18n="dash.chart_subtitle">横轴按日期，纵轴按次数累计。深蓝为发能次数，灰色为激活次数，点击柱子可查看当天数值。</p>
         </div>
       </div>
       <div class="chart-wrap">
@@ -1108,32 +1194,24 @@
 
     <div class="batch-bar">
       <div class="batch-info">
-        当前页已选 <span id="selectedCount">0</span> 个地址
+        <span data-i18n="dash.selected_prefix">当前页已选</span> <span id="selectedCount">0</span> <span data-i18n="dash.selected_suffix">个地址</span>
       </div>
       <div class="batch-actions">
-        <form class="sort-form" method="get" action="/">
-          <input type="hidden" name="page" value="1">
-          <input type="hidden" name="address" value="{{ .AddressQuery }}">
-          <label class="sort-label" for="sortSelect">Sort 排序</label>
-          <select id="sortSelect" class="sort-select" name="sort" onchange="this.form.submit()">
-            <option value="usdt_desc" {{ if eq .Sort "usdt_desc" }}selected{{ end }}>USDT 余额 从大到小</option>
-            <option value="usdt_asc" {{ if eq .Sort "usdt_asc" }}selected{{ end }}>USDT 余额 从小到大</option>
-            <option value="trx_desc" {{ if eq .Sort "trx_desc" }}selected{{ end }}>TRX 余额 从大到小</option>
-            <option value="trx_asc" {{ if eq .Sort "trx_asc" }}selected{{ end }}>TRX 余额 从小到大</option>
-          </select>
-        </form>
         <form class="search-form" method="get" action="/">
           <input type="hidden" name="page" value="1">
-          <input type="hidden" name="sort" value="{{ .Sort }}">
-          <label class="sort-label" for="addressSearch">地址检索</label>
-          <input id="addressSearch" class="search-input" type="text" name="address" value="{{ .AddressQuery }}" placeholder="输入 Tron 地址片段快速过滤">
-          <button class="btn" type="submit">检索</button>
-          {{ if .AddressQuery }}
-          <a class="btn search-link" href="/?sort={{ .Sort }}">清空</a>
-          {{ end }}
+          <label class="sort-label" for="mnemonicTagSelect" data-i18n="dash.label_tag">标签</label>
+          <select id="mnemonicTagSelect" class="sort-select" name="mnemonic_tag" onchange="this.form.submit()">
+            {{ range .MnemonicTags }}
+            <option value="{{ . }}" {{ if eq . $.MnemonicTag }}selected{{ end }}>{{ . }}</option>
+            {{ end }}
+          </select>
+          <label class="sort-label" for="addressSearch" data-i18n="dash.label_address_search">地址检索</label>
+          <input id="addressSearch" class="search-input" type="text" name="address" value="{{ .AddressQuery }}" data-i18n-ph="dash.ph_address_search" placeholder="输入 Tron 地址片段快速过滤">
+          <button class="btn" type="submit" data-i18n="dash.search_btn">检索</button>
         </form>
-        <button class="btn" type="button" onclick="handleBatchRefreshBalance()">批量更新余额</button>
-        <button class="btn" type="button" onclick="handleBatchActivateAddress()">批量激活地址</button>
+        <button class="btn" type="button" onclick="handleBatchRefreshBalance()" data-i18n="dash.batch_refresh">批量更新余额</button>
+        <button class="btn" type="button" onclick="handleBatchActivateAddress()" data-i18n="dash.batch_activate">批量激活地址</button>
+        <button class="btn" type="button" onclick="handleBatchEnergy()" data-i18n="dash.batch_energy">批量发能</button>
       </div>
     </div>
 
@@ -1144,11 +1222,11 @@
           <thead>
             <tr>
               <th class="check-cell"><input id="selectAllDesktop" class="check-input" type="checkbox" onchange="toggleSelectAll(this.checked)"></th>
-              <th>地址</th>
-              <th>TRX 余额</th>
-              <th>USDT 余额</th>
-              <th>更新时间</th>
-              <th>功能</th>
+              <th data-i18n="dash.th_address">地址</th>
+              <th data-i18n="dash.th_trx_balance">TRX 余额</th>
+              <th data-i18n="dash.th_usdt_balance">USDT 余额</th>
+              <th data-i18n="dash.th_updated">更新时间</th>
+              <th data-i18n="dash.th_actions">功能</th>
             </tr>
           </thead>
           <tbody>
@@ -1163,8 +1241,8 @@
               <td class="num">{{ .LastUpdatedAt }}</td>
               <td>
                 <div class="actions">
-                  <button class="btn" type="button" data-address="{{ .Address }}" onclick="handleRefreshTronAddress(this)">更新余额</button>
-                  <button class="btn" type="button" data-address="{{ .Address }}" onclick="handleActivateAddress(this)">激活地址</button>
+                  <button class="btn" type="button" data-address="{{ .Address }}" onclick="handleRefreshTronAddress(this)" data-i18n="dash.row_refresh">更新余额</button>
+                  <button class="btn" type="button" data-address="{{ .Address }}" onclick="handleActivateAddress(this)" data-i18n="dash.row_activate">激活地址</button>
                 </div>
               </td>
             </tr>
@@ -1182,49 +1260,49 @@
             <input class="check-input address-checkbox" type="checkbox" value="{{ .Address }}" onchange="handleAddressCheckboxChange(this)">
             <div class="wallet-address"><a class="address-link" href="https://tronscan.org/#/address/{{ .Address }}" target="_blank" rel="noopener noreferrer">{{ .Address }}</a></div>
           </div>
-          <div class="tag">监控中</div>
+          <div class="tag" data-i18n="dash.tag_monitoring">监控中</div>
         </div>
         <div class="grid">
           <div class="field">
-            <div class="field-label">TRX 余额</div>
+            <div class="field-label" data-i18n="dash.th_trx_balance">TRX 余额</div>
             <div class="field-value"><button class="balance-link" type="button" onclick="openTransferModal('{{ .Address }}', 'TRX')">{{ .TRXBalance }}</button></div>
           </div>
           <div class="field">
-            <div class="field-label">USDT 余额</div>
+            <div class="field-label" data-i18n="dash.th_usdt_balance">USDT 余额</div>
             <div class="field-value"><button class="balance-link" type="button" onclick="openTransferModal('{{ .Address }}', 'USDT')">{{ .USDTBalance }}</button></div>
           </div>
           <div class="field" style="grid-column: 1 / -1;">
-            <div class="field-label">更新时间</div>
+            <div class="field-label" data-i18n="dash.th_updated">更新时间</div>
             <div class="field-value time">{{ .LastUpdatedAt }}</div>
           </div>
         </div>
         <div class="mobile-actions">
-          <button class="btn" type="button" data-address="{{ .Address }}" onclick="handleRefreshTronAddress(this)">更新余额</button>
-          <button class="btn" type="button" data-address="{{ .Address }}" onclick="handleActivateAddress(this)">激活地址</button>
+          <button class="btn" type="button" data-address="{{ .Address }}" onclick="handleRefreshTronAddress(this)" data-i18n="dash.row_refresh">更新余额</button>
+          <button class="btn" type="button" data-address="{{ .Address }}" onclick="handleActivateAddress(this)" data-i18n="dash.row_activate">激活地址</button>
         </div>
       </div>
       {{ end }}
     </div>
     {{ else }}
-    <div class="empty">{{ if .AddressQuery }}未找到匹配的 Tron 地址{{ else }}暂无监控地址{{ end }}</div>
+    <div class="empty">{{ if or .AddressQuery .MnemonicTag }}<span data-i18n="dash.empty_no_match">未找到匹配的 Tron 地址</span>{{ else }}<span data-i18n="dash.empty_none">暂无监控地址</span>{{ end }}</div>
     {{ end }}
 
     {{ if gt .TotalPages 0 }}
     <div class="pager">
       <div class="pager-info">
-        第 {{ .Page }} / {{ .TotalPages }} 页，每页 {{ .PageSize }} 条，共 {{ .TotalCount }} 条
+        <span data-i18n="dash.pager_prefix">第 </span>{{ .Page }} / {{ .TotalPages }}<span data-i18n="dash.pager_mid1"> 页，每页 </span>{{ .PageSize }}<span data-i18n="dash.pager_mid2"> 条，共 </span>{{ .TotalCount }}<span data-i18n="dash.pager_suffix"> 条</span>
       </div>
       <div class="pager-actions">
         {{ if .HasPrev }}
-        <a class="pager-btn" href="/?page={{ .PrevPage }}&sort={{ .Sort }}{{ if .AddressQuery }}&address={{ .AddressQuery | urlquery }}{{ end }}">上一页</a>
+        <a class="pager-btn" href="/?page={{ .PrevPage }}{{ if .AddressQuery }}&address={{ .AddressQuery | urlquery }}{{ end }}{{ if .MnemonicTag }}&mnemonic_tag={{ .MnemonicTag | urlquery }}{{ end }}" data-i18n="dash.prev_page">上一页</a>
         {{ else }}
-        <span class="pager-btn disabled">上一页</span>
+        <span class="pager-btn disabled" data-i18n="dash.prev_page">上一页</span>
         {{ end }}
 
         {{ if .HasNext }}
-        <a class="pager-btn" href="/?page={{ .NextPage }}&sort={{ .Sort }}{{ if .AddressQuery }}&address={{ .AddressQuery | urlquery }}{{ end }}">下一页</a>
+        <a class="pager-btn" href="/?page={{ .NextPage }}{{ if .AddressQuery }}&address={{ .AddressQuery | urlquery }}{{ end }}{{ if .MnemonicTag }}&mnemonic_tag={{ .MnemonicTag | urlquery }}{{ end }}" data-i18n="dash.next_page">下一页</a>
         {{ else }}
-        <span class="pager-btn disabled">下一页</span>
+        <span class="pager-btn disabled" data-i18n="dash.next_page">下一页</span>
         {{ end }}
       </div>
     </div>
@@ -1233,33 +1311,33 @@
   <div id="toast" class="toast"></div>
   <div id="confirmMask" class="confirm-mask">
     <div class="confirm-dialog">
-      <h3 id="confirmTitle" class="confirm-title">确认操作</h3>
+      <h3 id="confirmTitle" class="confirm-title" data-i18n="dash.confirm_title">确认操作</h3>
       <p id="confirmText" class="confirm-text"></p>
       <div class="confirm-actions">
-        <button id="confirmCancelBtn" class="confirm-btn" type="button">取消</button>
-        <button id="confirmOkBtn" class="confirm-btn danger" type="button">确认</button>
+        <button id="confirmCancelBtn" class="confirm-btn" type="button" data-i18n="dash.cancel">取消</button>
+        <button id="confirmOkBtn" class="confirm-btn danger" type="button" data-i18n="dash.confirm">确认</button>
       </div>
     </div>
   </div>
   <div id="completionMask" class="completion-mask">
     <div class="completion-dialog">
-      <div class="completion-badge">任务完成</div>
-      <h3 id="completionTitle" class="completion-title">操作已完成</h3>
+      <div class="completion-badge" data-i18n="dash.completion_badge">任务完成</div>
+      <h3 id="completionTitle" class="completion-title" data-i18n="dash.completion_title">操作已完成</h3>
       <p id="completionText" class="completion-text"></p>
       <div class="completion-actions">
-        <button id="completionOkBtn" class="confirm-btn danger" type="button">知道了</button>
+        <button id="completionOkBtn" class="confirm-btn danger" type="button" data-i18n="dash.completion_ok">知道了</button>
       </div>
     </div>
   </div>
   <div id="mnemonicMask" class="mnemonic-mask">
     <div class="mnemonic-dialog">
-      <h3 class="mnemonic-title">输入助记词</h3>
-      <p class="mnemonic-text">请输入 12 或 24 个助记词单词。助记词只会存放在服务内存中，最多保留 1 分钟。</p>
-      <textarea id="mnemonicInput" class="mnemonic-textarea" placeholder="请以空格分隔助记词单词"></textarea>
+      <h3 class="mnemonic-title" data-i18n="dash.mnemonic_title">输入助记词</h3>
+      <p class="mnemonic-text" data-i18n="dash.mnemonic_text">请输入 12 或 24 个助记词单词。助记词只会存放在服务内存中，最多保留 1 分钟。</p>
+      <textarea id="mnemonicInput" class="mnemonic-textarea" data-i18n-ph="dash.mnemonic_ph" placeholder="请以空格分隔助记词单词"></textarea>
       <div id="mnemonicError" class="mnemonic-error"></div>
       <div class="mnemonic-actions">
-        <button id="mnemonicCancelBtn" class="confirm-btn" type="button">取消</button>
-        <button id="mnemonicOkBtn" class="confirm-btn danger" type="button">确认保存</button>
+        <button id="mnemonicCancelBtn" class="confirm-btn" type="button" data-i18n="dash.cancel">取消</button>
+        <button id="mnemonicOkBtn" class="confirm-btn danger" type="button" data-i18n="dash.mnemonic_ok">确认保存</button>
       </div>
     </div>
   </div>
@@ -1267,32 +1345,32 @@
     <div class="transfer-dialog">
       <div class="transfer-head">
         <div>
-          <h3 id="transferTitle" class="transfer-title">流水记录</h3>
+          <h3 id="transferTitle" class="transfer-title" data-i18n="dash.transfer_title">流水记录</h3>
           <p id="transferMeta" class="transfer-meta"></p>
         </div>
-        <button class="transfer-close" type="button" onclick="closeTransferModal()">关闭</button>
+        <button class="transfer-close" type="button" onclick="closeTransferModal()" data-i18n="dash.transfer_close">关闭</button>
       </div>
       <div class="transfer-toolbar">
         <div class="transfer-tabs">
-          <button id="transferTabIn" class="transfer-tab active" type="button" onclick="switchTransferDirection('in')">转入</button>
-          <button id="transferTabOut" class="transfer-tab" type="button" onclick="switchTransferDirection('out')">转出</button>
+          <button id="transferTabIn" class="transfer-tab active" type="button" onclick="switchTransferDirection('in')" data-i18n="dash.transfer_tab_in">转入</button>
+          <button id="transferTabOut" class="transfer-tab" type="button" onclick="switchTransferDirection('out')" data-i18n="dash.transfer_tab_out">转出</button>
         </div>
         <div id="transferSummary" class="transfer-summary"></div>
       </div>
       <div class="transfer-content">
-        <div id="transferLoading" class="transfer-loading">加载中...</div>
-        <div id="transferEmpty" class="transfer-empty" style="display:none;">记录为空</div>
+        <div id="transferLoading" class="transfer-loading" data-i18n="dash.transfer_loading">加载中...</div>
+        <div id="transferEmpty" class="transfer-empty" style="display:none;" data-i18n="dash.transfer_empty">记录为空</div>
         <div id="transferTableWrap" class="transfer-table-wrap" style="display:none;">
           <table class="transfer-table">
             <thead>
               <tr>
-                <th>时间</th>
-                <th>区块</th>
-                <th>金额</th>
-                <th>From</th>
-                <th>To</th>
-                <th>交易哈希</th>
-                <th>状态</th>
+                <th data-i18n="dash.th_time">时间</th>
+                <th data-i18n="dash.th_block">区块</th>
+                <th data-i18n="dash.th_amount">金额</th>
+                <th data-i18n="dash.th_from">From</th>
+                <th data-i18n="dash.th_to">To</th>
+                <th data-i18n="dash.th_tx_hash">交易哈希</th>
+                <th data-i18n="dash.th_status">状态</th>
               </tr>
             </thead>
             <tbody id="transferTableBody"></tbody>
@@ -1302,8 +1380,8 @@
       <div id="transferPager" class="transfer-pager" style="display:none;">
         <div id="transferPagerInfo" class="transfer-pager-info"></div>
         <div class="transfer-pager-actions">
-          <button id="transferPrevBtn" class="transfer-pager-btn" type="button" onclick="changeTransferPage(-1)">上一页</button>
-          <button id="transferNextBtn" class="transfer-pager-btn" type="button" onclick="changeTransferPage(1)">下一页</button>
+          <button id="transferPrevBtn" class="transfer-pager-btn" type="button" onclick="changeTransferPage(-1)" data-i18n="dash.prev_page">上一页</button>
+          <button id="transferNextBtn" class="transfer-pager-btn" type="button" onclick="changeTransferPage(1)" data-i18n="dash.next_page">下一页</button>
         </div>
       </div>
     </div>
@@ -1336,7 +1414,7 @@
       }, 2200);
     }
 
-    function showCompletionNotice(message, title = '操作已完成') {
+    function showCompletionNotice(message, title = t('dash.completion_title')) {
       showToast(message);
       const mask = document.getElementById('completionMask');
       const titleNode = document.getElementById('completionTitle');
@@ -1358,7 +1436,7 @@
       };
     }
 
-    function showConfirm(title, message, okText = '确认') {
+    function showConfirm(title, message, okText = t('dash.confirm')) {
       return new Promise((resolve) => {
         const mask = document.getElementById('confirmMask');
         const titleNode = document.getElementById('confirmTitle');
@@ -1386,7 +1464,7 @@
       });
     }
 
-    function showInfoDialog(title, message, okText = '我知道了') {
+    function showInfoDialog(title, message, okText = t('dash.info_ok')) {
       return showConfirm(title, message, okText);
     }
 
@@ -1412,7 +1490,7 @@
           const mnemonic = (input.value || '').trim().replace(/\s+/g, ' ');
           const words = mnemonic ? mnemonic.split(' ') : [];
           if (words.length !== 12 && words.length !== 24) {
-            errorNode.textContent = '助记词必须是 12 或 24 个单词';
+            errorNode.textContent = t('dash.mnemonic_error');
             return;
           }
           mnemonicResolver && mnemonicResolver(mnemonic);
@@ -1444,7 +1522,7 @@
       if (Number.isNaN(date.getTime())) {
         return '-';
       }
-      return date.toLocaleString('zh-CN', { hour12: false });
+      return date.toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US', { hour12: false });
     }
 
     function closeTransferModal() {
@@ -1496,15 +1574,15 @@
       const nextBtn = document.getElementById('transferNextBtn');
       const totalPages = Math.max(1, Math.ceil(transferState.totalCount / transferState.pageSize));
 
-      title.textContent = `${transferState.asset} ${transferState.direction === 'in' ? '转入记录' : '转出记录'}`;
-      meta.textContent = `监控地址：${transferState.address}`;
-      summary.textContent = `共 ${transferState.totalCount} 条，当前第 ${transferState.page} / ${totalPages} 页`;
+      title.textContent = `${transferState.asset} ${transferState.direction === 'in' ? t('dash.transfer_in') : t('dash.transfer_out')}`;
+      meta.textContent = tf('dash.transfer_meta', { address: transferState.address });
+      summary.textContent = tf('dash.transfer_summary', { total: transferState.totalCount, page: transferState.page, totalPages: totalPages });
       document.getElementById('transferTabIn').classList.toggle('active', transferState.direction === 'in');
       document.getElementById('transferTabOut').classList.toggle('active', transferState.direction === 'out');
 
       loading.style.display = 'none';
       if (!records.length) {
-        empty.textContent = '记录为空';
+        empty.textContent = t('dash.transfer_empty');
         empty.style.display = 'block';
         tableWrap.style.display = 'none';
         pager.style.display = 'none';
@@ -1525,7 +1603,7 @@
           <td><span class="status">${escapeHTML(record.status || '-')}</span></td>
         </tr>
       `).join('');
-      pagerInfo.textContent = `共 ${transferState.totalCount} 条，每页 ${transferState.pageSize} 条`;
+      pagerInfo.textContent = tf('dash.transfer_pager_info', { total: transferState.totalCount, pageSize: transferState.pageSize });
       prevBtn.disabled = transferState.page <= 1;
       nextBtn.disabled = transferState.page >= totalPages;
     }
@@ -1558,7 +1636,7 @@
           return;
         }
         if (!resp.ok || !data.success) {
-          throw new Error((data && data.message) || '加载流水失败');
+          throw new Error((data && data.message) || t('dash.err_load_transfers'));
         }
         transferState.totalCount = Number(data.total_count || 0);
         renderTransferModal(Array.isArray(data.records) ? data.records : []);
@@ -1569,7 +1647,7 @@
         transferState.totalCount = 0;
         loading.style.display = 'none';
         empty.style.display = 'block';
-        empty.textContent = '记录为空';
+        empty.textContent = t('dash.transfer_empty');
       }
     }
 
@@ -1636,12 +1714,12 @@
       const action = button.dataset.action || '';
       const address = button.dataset.address || '';
       if (!action || !address) {
-        showToast('功能参数缺失');
+        showToast(t('dash.err_missing_param'));
         return;
       }
 
       if (action === '一键归集') {
-        await showInfoDialog('功能未开发', '一键归集功能暂未开发。');
+        await showInfoDialog(t('dash.not_dev_title'), t('dash.not_dev_sweep'));
         return;
       }
 
@@ -1659,24 +1737,24 @@
 
         const data = await resp.json();
         if (!resp.ok || !data.success) {
-          showToast(data.message || '功能调用失败');
+          showToast(data.message || t('dash.err_action_failed'));
           return;
         }
-        showToast(data.message || ('已点击：' + data.action));
+        showToast(data.message || tf('dash.toast_clicked', { action: data.action }));
       } catch (error) {
-        showToast('请求失败，请稍后重试');
+        showToast(t('dash.err_request'));
       }
     }
 
     async function handleBatchAction(action) {
       const addresses = getSelectedAddresses();
       if (!addresses.length) {
-        showToast('请先勾选地址');
+        showToast(t('dash.err_select_first'));
         return;
       }
 
       if (action === '一键归集') {
-        await showInfoDialog('功能未开发', `一键归集功能暂未开发，当前勾选 ${addresses.length} 个地址。`);
+        await showInfoDialog(t('dash.not_dev_title'), tf('dash.not_dev_sweep_batch', { count: addresses.length }));
         return;
       }
 
@@ -1694,26 +1772,26 @@
 
         const data = await resp.json();
         if (!resp.ok || !data.success) {
-          showToast(data.message || '批量操作失败');
+          showToast(data.message || t('dash.err_batch_failed'));
           return;
         }
-        showToast(data.message || ('已批量执行：' + action));
+        showToast(data.message || tf('dash.toast_batch_done', { action: action }));
       } catch (error) {
-        showToast('请求失败，请稍后重试');
+        showToast(t('dash.err_request'));
       }
     }
 
     async function handleActivateAddress(button) {
       const address = button.dataset.address || '';
       if (!address) {
-        showToast('地址缺失');
+        showToast(t('dash.err_missing_address'));
         return;
       }
 
       const confirmed = await showConfirm(
-        '激活地址',
-        `确认激活地址 ${address} 吗？确认后会执行真正的后台激活操作。`,
-        '确认激活'
+        t('dash.activate_title'),
+        tf('dash.activate_confirm', { address: address }),
+        t('dash.activate_ok')
       );
       if (!confirmed) {
         return;
@@ -1721,7 +1799,7 @@
 
       const originalText = button.textContent;
       button.disabled = true;
-      button.textContent = '激活中...';
+      button.textContent = t('dash.activating');
 
       try {
         const resp = await fetch('/api/tron/activate-address', {
@@ -1736,13 +1814,13 @@
 
         const data = await resp.json();
         if (!resp.ok || !data.success) {
-          showToast(data.message || '激活地址失败');
+          showToast(data.message || t('dash.err_activate'));
           return;
         }
 
-        showToast(data.message || '已点击激活地址');
+        showToast(data.message || t('dash.toast_activate_clicked'));
       } catch (error) {
-        showToast('请求失败，请稍后重试');
+        showToast(t('dash.err_request'));
       } finally {
         button.disabled = false;
         button.textContent = originalText;
@@ -1752,13 +1830,13 @@
     async function handleRefreshTronAddress(button) {
       const address = button.dataset.address || '';
       if (!address) {
-        showToast('地址缺失');
+        showToast(t('dash.err_missing_address'));
         return;
       }
 
       const originalText = button.textContent;
       button.disabled = true;
-      button.textContent = '更新中...';
+      button.textContent = t('dash.refreshing');
 
       try {
         const resp = await fetch('/api/tron/refresh-address', {
@@ -1773,16 +1851,16 @@
 
         const data = await resp.json();
         if (!resp.ok || !data.success) {
-          showToast(data.message || '更新余额失败');
+          showToast(data.message || t('dash.err_refresh'));
           return;
         }
 
-        showToast(data.message || '地址余额更新成功');
+        showToast(data.message || t('dash.toast_refresh_ok'));
         setTimeout(() => {
           window.location.reload();
         }, 500);
       } catch (error) {
-        showToast('请求失败，请稍后重试');
+        showToast(t('dash.err_request'));
       } finally {
         button.disabled = false;
         button.textContent = originalText;
@@ -1792,14 +1870,14 @@
     async function handleBatchRefreshBalance() {
       const addresses = getSelectedAddresses();
       if (!addresses.length) {
-        showToast('请先勾选地址');
+        showToast(t('dash.err_select_first'));
         return;
       }
 
       const confirmed = await showConfirm(
-        '批量更新余额',
-        `确认批量更新当前勾选的 ${addresses.length} 个地址余额吗？`,
-        '确认更新'
+        t('dash.batch_refresh'),
+        tf('dash.batch_refresh_confirm', { count: addresses.length }),
+        t('dash.confirm_update')
       );
       if (!confirmed) {
         return;
@@ -1818,29 +1896,29 @@
 
         const data = await resp.json();
         if (!resp.ok || !data.success) {
-          showToast(data.message || '批量更新余额失败');
+          showToast(data.message || t('dash.err_batch_refresh'));
           return;
         }
-        showToast(data.message || '批量更新余额成功');
+        showToast(data.message || t('dash.toast_batch_refresh_ok'));
         setTimeout(() => {
           window.location.reload();
         }, 800);
       } catch (error) {
-        showToast('请求失败，请稍后重试');
+        showToast(t('dash.err_request'));
       }
     }
 
     async function handleBatchActivateAddress() {
       const addresses = getSelectedAddresses();
       if (!addresses.length) {
-        showToast('请先勾选地址');
+        showToast(t('dash.err_select_first'));
         return;
       }
 
       const confirmed = await showConfirm(
-        '批量激活地址',
-        `确认批量激活当前勾选的 ${addresses.length} 个地址吗？`,
-        '确认激活'
+        t('dash.batch_activate'),
+        tf('dash.batch_activate_confirm', { count: addresses.length }),
+        t('dash.activate_ok')
       );
       if (!confirmed) {
         return;
@@ -1859,15 +1937,63 @@
 
         const data = await resp.json();
         if (!resp.ok || !data.success) {
-          showToast(data.message || '批量激活地址失败');
+          showToast(data.message || t('dash.err_batch_activate'));
           return;
         }
-        showToast(data.message || '批量激活地址已提交');
+        showToast(data.message || t('dash.toast_batch_activate_submitted'));
         if (data.job_id) {
           startActivateStatusPolling(data.job_id);
         }
       } catch (error) {
-        showToast('请求失败，请稍后重试');
+        showToast(t('dash.err_request'));
+      }
+    }
+
+    async function handleBatchEnergy() {
+      const addresses = getSelectedAddresses();
+      if (!addresses.length) {
+        showToast(t('dash.err_select_first'));
+        return;
+      }
+
+      const confirmed = await showConfirm(
+        t('dash.batch_energy'),
+        tf('dash.batch_energy_confirm', { count: addresses.length }),
+        t('dash.confirm_energy')
+      );
+      if (!confirmed) {
+        return;
+      }
+
+      try {
+        const resp = await fetch('/api/action-preview', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            action: '批量发能',
+            addresses: addresses
+          })
+        });
+
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          showToast(data.message || t('dash.err_batch_energy'));
+          return;
+        }
+        const skippedCount = Number(data.skipped_count || 0);
+        let summary = tf('dash.process_summary', {
+          total: Number(data.total_count || addresses.length),
+          success: Number(data.success_count || 0),
+          failed: Number(data.failed_count || 0)
+        });
+        if (skippedCount > 0) {
+          summary += tf('dash.energy_skipped', { count: skippedCount });
+        }
+        showCompletionNotice(summary + t('dash.period'), t('dash.batch_energy_done'));
+      } catch (error) {
+        showToast(t('dash.err_request'));
       }
     }
 
@@ -1887,7 +2013,7 @@
         });
         const data = await resp.json();
         if (!resp.ok || !data.success) {
-          showToast((data && data.message) ? data.message : '批量激活状态查询失败');
+          showToast((data && data.message) ? data.message : t('dash.err_activate_status'));
           stopActivateStatusPolling();
           return;
         }
@@ -1895,7 +2021,7 @@
           stopActivateStatusPolling();
           const successCount = Number(data.success_count || 0);
           const failedCount = Number(data.failed_count || 0);
-          showCompletionNotice(`本次共处理 ${successCount + failedCount} 个地址，成功 ${successCount} 个，失败 ${failedCount} 个。`, '批量激活地址已完成');
+          showCompletionNotice(tf('dash.process_summary', { total: successCount + failedCount, success: successCount, failed: failedCount }) + t('dash.period'), t('dash.batch_activate_done'));
           window.setTimeout(() => window.location.reload(), 1200);
           return;
         }
@@ -1917,7 +2043,7 @@
       const input = document.getElementById('addressInput');
       const raw = (input.value || '').trim();
       if (!raw) {
-        showToast('请输入地址');
+        showToast(t('dash.err_enter_address'));
         return;
       }
 
@@ -1927,7 +2053,7 @@
         .filter((item) => item);
 
       if (!addresses.length) {
-        showToast('请输入有效地址');
+        showToast(t('dash.err_enter_valid_address'));
         return;
       }
 
@@ -1944,7 +2070,7 @@
 
         const data = await resp.json();
         if (!resp.ok || !data.success) {
-          showToast(data.message || '添加地址失败');
+          showToast(data.message || t('dash.err_add_address'));
           return;
         }
 
@@ -1952,12 +2078,12 @@
         const invalidCount = Array.isArray(data.invalid_addresses) ? data.invalid_addresses.length : 0;
         const successCount = typeof data.count === 'number' ? data.count : 0;
         input.value = '';
-        showToast(`新增 ${successCount} 个，重复 ${duplicateCount} 个，无效 ${invalidCount} 个`);
+        showToast(tf('dash.add_result', { success: successCount, duplicate: duplicateCount, invalid: invalidCount }));
         setTimeout(() => {
           window.location.reload();
         }, 600);
       } catch (error) {
-        showToast('请求失败，请稍后重试');
+        showToast(t('dash.err_request'));
       }
     }
 
@@ -2000,7 +2126,7 @@
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, width, height);
 
-      ctx.strokeStyle = '#e5e7eb';
+      ctx.strokeStyle = '#e2e6ee';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(padding.left, padding.top);
@@ -2008,7 +2134,7 @@
       ctx.lineTo(padding.left + chartWidth, padding.top + chartHeight);
       ctx.stroke();
 
-      ctx.fillStyle = '#6b7280';
+      ctx.fillStyle = '#8a93a5';
       ctx.font = '12px sans-serif';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
@@ -2024,8 +2150,8 @@
       }
 
       const series = [
-        { name: '发能次数', color: '#2563eb', values: energyChartValues },
-        { name: '激活次数', color: '#f97316', values: activateChartValues }
+        { name: t('dash.series_energy'), color: '#1f6feb', values: energyChartValues },
+        { name: t('dash.series_activate'), color: '#94a3b8', values: activateChartValues }
       ];
 
       series.forEach((item, seriesIndex) => {
@@ -2054,7 +2180,7 @@
             name: item.name,
           });
 
-          ctx.fillStyle = '#4b5563';
+          ctx.fillStyle = '#5b6474';
           ctx.font = '10px sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'bottom';
@@ -2067,7 +2193,7 @@
         ctx.font = '13px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('最近 30 天暂无发能或激活数据', padding.left + chartWidth / 2, padding.top + chartHeight / 2);
+        ctx.fillText(t('dash.chart_empty'), padding.left + chartWidth / 2, padding.top + chartHeight / 2);
       }
 
       const legendY = 10;
@@ -2078,12 +2204,12 @@
       series.forEach((item) => {
         ctx.fillStyle = item.color;
         ctx.fillRect(legendX, legendY, 10, 10);
-        ctx.fillStyle = '#374151';
+        ctx.fillStyle = '#4b5565';
         ctx.fillText(item.name, legendX + 14, legendY + 5);
         legendX += ctx.measureText(item.name).width + 36;
       });
 
-      ctx.fillStyle = '#6b7280';
+      ctx.fillStyle = '#8a93a5';
       ctx.font = '11px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
@@ -2115,7 +2241,7 @@
           if (!hit) {
             return;
           }
-          showToast(`${hit.label} ${hit.name}：${hit.value}`);
+          showToast(`${hit.label} ${hit.name}${t('dash.chart_point_sep')}${hit.value}`);
         });
       }
     }
@@ -2126,8 +2252,203 @@
       }
     });
 
-    drawEnergyChart();
     syncSelectionState();
+  </script>
+  <script>
+    var I18N = {
+      "page.title": ["Tron Monitor", "Tron 监控后台"],
+      "lang.label": ["Language", "语言"],
+
+      "dash.title": ["Tron Monitor", "Tron 监控后台"],
+      "dash.subtitle_live": ["Live", "实时"],
+      "dash.subtitle_board": ["Address Balance Dashboard", "地址余额看板"],
+      "dash.link_bsc": ["BSC Binance Chain Monitor", "BSC 币安链监控平台"],
+      "dash.logout": ["Sign out", "退出登录"],
+
+      "dash.summary_monitored": ["Monitored Addresses", "监控地址数"],
+      "dash.summary_tron_usdt": ["Total USDT on Tron", "Tron 链 USDT 总金额"],
+      "dash.summary_bsc_usdt": ["Total USDT on BSC", "BSC 链 USDT 总金额"],
+      "dash.summary_display_mode": ["Display Mode", "显示模式"],
+      "dash.summary_page_status": ["Page Status", "页面状态"],
+      "dash.summary_running": ["Running", "运行中"],
+
+      "dash.chart_title": ["Daily Energy & Activation Chart", "每日发能和激活柱状图"],
+      "dash.chart_subtitle": ["X-axis is by date, Y-axis is cumulative count. Dark blue is energy dispatch count, gray is activation count; click a bar to view that day's value.", "横轴按日期，纵轴按次数累计。深蓝为发能次数，灰色为激活次数，点击柱子可查看当天数值。"],
+      "dash.chart_empty": ["No energy or activation data in the last 30 days", "最近 30 天暂无发能或激活数据"],
+      "dash.series_energy": ["Energy dispatch", "发能次数"],
+      "dash.series_activate": ["Activation", "激活次数"],
+      "dash.chart_point_sep": [": ", "："],
+
+      "dash.selected_prefix": ["Selected", "当前页已选"],
+      "dash.selected_suffix": ["addresses on this page", "个地址"],
+      "dash.label_tag": ["Tag", "标签"],
+      "dash.label_address_search": ["Address search", "地址检索"],
+      "dash.ph_address_search": ["Enter a Tron address fragment to filter quickly", "输入 Tron 地址片段快速过滤"],
+      "dash.search_btn": ["Search", "检索"],
+      "dash.batch_refresh": ["Batch update balance", "批量更新余额"],
+      "dash.batch_activate": ["Batch activate addresses", "批量激活地址"],
+      "dash.batch_energy": ["Batch energy dispatch", "批量发能"],
+
+      "dash.th_address": ["Address", "地址"],
+      "dash.th_trx_balance": ["TRX Balance", "TRX 余额"],
+      "dash.th_usdt_balance": ["USDT Balance", "USDT 余额"],
+      "dash.th_updated": ["Updated At", "更新时间"],
+      "dash.th_actions": ["Actions", "功能"],
+      "dash.row_refresh": ["Update balance", "更新余额"],
+      "dash.row_activate": ["Activate address", "激活地址"],
+      "dash.tag_monitoring": ["Monitoring", "监控中"],
+
+      "dash.empty_no_match": ["No matching Tron address found", "未找到匹配的 Tron 地址"],
+      "dash.empty_none": ["No monitored address yet", "暂无监控地址"],
+
+      "dash.pager_prefix": ["Page ", "第 "],
+      "dash.pager_mid1": [", ", " 页，每页 "],
+      "dash.pager_mid2": [" per page, ", " 条，共 "],
+      "dash.pager_suffix": [" total", " 条"],
+      "dash.prev_page": ["Prev", "上一页"],
+      "dash.next_page": ["Next", "下一页"],
+
+      "dash.confirm_title": ["Confirm Action", "确认操作"],
+      "dash.cancel": ["Cancel", "取消"],
+      "dash.confirm": ["Confirm", "确认"],
+      "dash.completion_badge": ["Task complete", "任务完成"],
+      "dash.completion_title": ["Operation completed", "操作已完成"],
+      "dash.completion_ok": ["Got it", "知道了"],
+      "dash.info_ok": ["Got it", "我知道了"],
+
+      "dash.mnemonic_title": ["Enter mnemonic", "输入助记词"],
+      "dash.mnemonic_text": ["Please enter 12 or 24 mnemonic words. The mnemonic is only kept in server memory for up to 1 minute.", "请输入 12 或 24 个助记词单词。助记词只会存放在服务内存中，最多保留 1 分钟。"],
+      "dash.mnemonic_ph": ["Separate mnemonic words with spaces", "请以空格分隔助记词单词"],
+      "dash.mnemonic_ok": ["Save", "确认保存"],
+      "dash.mnemonic_error": ["Mnemonic must be 12 or 24 words", "助记词必须是 12 或 24 个单词"],
+
+      "dash.transfer_title": ["Transaction Records", "流水记录"],
+      "dash.transfer_in": ["Incoming Records", "转入记录"],
+      "dash.transfer_out": ["Outgoing Records", "转出记录"],
+      "dash.transfer_meta": ["Watch address: {address}", "监控地址：{address}"],
+      "dash.transfer_summary": ["{total} records, page {page} / {totalPages}", "共 {total} 条，当前第 {page} / {totalPages} 页"],
+      "dash.transfer_pager_info": ["{total} records, {pageSize} per page", "共 {total} 条，每页 {pageSize} 条"],
+      "dash.transfer_empty": ["No records", "记录为空"],
+      "dash.transfer_loading": ["Loading...", "加载中..."],
+      "dash.transfer_close": ["Close", "关闭"],
+      "dash.transfer_tab_in": ["In", "转入"],
+      "dash.transfer_tab_out": ["Out", "转出"],
+      "dash.th_time": ["Time", "时间"],
+      "dash.th_block": ["Block", "区块"],
+      "dash.th_amount": ["Amount", "金额"],
+      "dash.th_from": ["From", "从"],
+      "dash.th_to": ["To", "到"],
+      "dash.th_tx_hash": ["Tx Hash", "交易哈希"],
+      "dash.th_status": ["Status", "状态"],
+      "dash.err_load_transfers": ["Failed to load transfers", "加载流水失败"],
+
+      "dash.err_missing_param": ["Missing action parameters", "功能参数缺失"],
+      "dash.err_select_first": ["Please select addresses first", "请先勾选地址"],
+      "dash.err_missing_address": ["Missing address", "地址缺失"],
+      "dash.err_request": ["Request failed, please try again later", "请求失败，请稍后重试"],
+      "dash.err_action_failed": ["Action call failed", "功能调用失败"],
+      "dash.err_batch_failed": ["Batch operation failed", "批量操作失败"],
+      "dash.err_activate": ["Failed to activate address", "激活地址失败"],
+      "dash.err_refresh": ["Failed to update balance", "更新余额失败"],
+      "dash.err_batch_refresh": ["Batch balance update failed", "批量更新余额失败"],
+      "dash.err_batch_activate": ["Batch activation failed", "批量激活地址失败"],
+      "dash.err_batch_energy": ["Batch energy dispatch failed", "批量发能失败"],
+      "dash.err_activate_status": ["Failed to query batch activation status", "批量激活状态查询失败"],
+      "dash.err_enter_address": ["Please enter an address", "请输入地址"],
+      "dash.err_enter_valid_address": ["Please enter a valid address", "请输入有效地址"],
+      "dash.err_add_address": ["Failed to add address", "添加地址失败"],
+
+      "dash.not_dev_title": ["Not available", "功能未开发"],
+      "dash.not_dev_sweep": ["The one-click sweep feature is not yet available.", "一键归集功能暂未开发。"],
+      "dash.not_dev_sweep_batch": ["The one-click sweep feature is not yet available; {count} addresses currently selected.", "一键归集功能暂未开发，当前勾选 {count} 个地址。"],
+
+      "dash.toast_clicked": ["Clicked: {action}", "已点击：{action}"],
+      "dash.toast_batch_done": ["Batch executed: {action}", "已批量执行：{action}"],
+      "dash.toast_activate_clicked": ["Activate address clicked", "已点击激活地址"],
+      "dash.toast_refresh_ok": ["Address balance updated successfully", "地址余额更新成功"],
+      "dash.toast_batch_refresh_ok": ["Batch balance update succeeded", "批量更新余额成功"],
+      "dash.toast_batch_activate_submitted": ["Batch activation submitted", "批量激活地址已提交"],
+      "dash.add_result": ["{success} added, {duplicate} duplicate, {invalid} invalid", "新增 {success} 个，重复 {duplicate} 个，无效 {invalid} 个"],
+
+      "dash.activate_title": ["Activate Address", "激活地址"],
+      "dash.activate_confirm": ["Confirm activation of address {address}? A real backend activation will be performed.", "确认激活地址 {address} 吗？确认后会执行真正的后台激活操作。"],
+      "dash.activate_ok": ["Activate", "确认激活"],
+      "dash.batch_refresh_confirm": ["Confirm batch balance update for the {count} selected addresses?", "确认批量更新当前勾选的 {count} 个地址余额吗？"],
+      "dash.confirm_update": ["Update", "确认更新"],
+      "dash.batch_activate_confirm": ["Confirm batch activation for the {count} selected addresses?", "确认批量激活当前勾选的 {count} 个地址吗？"],
+      "dash.batch_energy_confirm": ["Confirm batch energy dispatch for the {count} selected addresses? Energy < 65000 dispatches 65000, energy ≥ 65000 is skipped; 1 second interval per address.", "确认对当前勾选的 {count} 个地址批量发能吗？能量 < 65000 发能 65000，能量 ≥ 65000 跳过；每个地址间隔 1 秒。"],
+      "dash.confirm_energy": ["Dispatch", "确认发能"],
+
+      "dash.activating": ["Activating...", "激活中..."],
+      "dash.refreshing": ["Updating...", "更新中..."],
+      "dash.process_summary": ["Processed {total} addresses: {success} succeeded, {failed} failed", "本次共处理 {total} 个地址，成功 {success} 个，失败 {failed} 个"],
+      "dash.energy_skipped": [", {count} skipped", "，跳过 {count} 个"],
+      "dash.period": [".", "。"],
+      "dash.batch_energy_done": ["Batch energy dispatch completed", "批量发能已完成"],
+      "dash.batch_activate_done": ["Batch activation completed", "批量激活地址已完成"]
+    };
+
+    var lang = window.__LANG === 'zh' ? 'zh' : 'en';
+
+    function t(k) {
+      var e = I18N[k];
+      return e ? (lang === 'zh' ? e[1] : e[0]) : k;
+    }
+
+    function tf(k, map) {
+      var s = t(k);
+      for (var p in map) {
+        s = s.split('{' + p + '}').join(map[p]);
+      }
+      return s;
+    }
+
+    function applyLang() {
+      document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      document.documentElement.setAttribute('data-lang', lang);
+      document.title = t('page.title');
+      document.querySelectorAll('[data-i18n]').forEach(function (el) {
+        el.textContent = t(el.getAttribute('data-i18n'));
+      });
+      document.querySelectorAll('[data-i18n-ph]').forEach(function (el) {
+        el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph')));
+      });
+      document.querySelectorAll('[data-i18n-title]').forEach(function (el) {
+        el.setAttribute('title', t(el.getAttribute('data-i18n-title')));
+      });
+      document.querySelectorAll('[data-i18n-aria]').forEach(function (el) {
+        el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
+      });
+      document.querySelectorAll('.lang-switch button').forEach(function (btn) {
+        var active = btn.getAttribute('data-lang') === lang;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
+
+    function setLang(next) {
+      lang = next === 'zh' ? 'zh' : 'en';
+      try { localStorage.setItem('tronsight_lang', lang); } catch (e) {}
+      applyLang();
+      document.dispatchEvent(new CustomEvent('langchange', { detail: { lang: lang } }));
+    }
+
+    document.querySelectorAll('.lang-switch button').forEach(function (el) {
+      el.addEventListener('click', function () {
+        setLang(el.getAttribute('data-lang'));
+      });
+    });
+
+    document.addEventListener('langchange', function () {
+      if (typeof drawEnergyChart === 'function') {
+        drawEnergyChart();
+      }
+    });
+
+    applyLang();
+    if (typeof drawEnergyChart === 'function') {
+      drawEnergyChart();
+    }
   </script>
 </body>
 </html>
