@@ -1199,14 +1199,12 @@
       <div class="batch-actions">
         <form class="search-form" method="get" action="/">
           <input type="hidden" name="page" value="1">
-          <label class="sort-label" for="mnemonicTagSelect" data-i18n="dash.label_tag">标签</label>
-          <select id="mnemonicTagSelect" class="sort-select" name="mnemonic_tag" onchange="this.form.submit()">
+          <select id="mnemonicTagSelect" class="sort-select" name="mnemonic_tag" onchange="this.form.submit()" aria-label="标签" data-i18n-aria="dash.label_tag">
             {{ range .MnemonicTags }}
             <option value="{{ . }}" {{ if eq . $.MnemonicTag }}selected{{ end }}>{{ . }}</option>
             {{ end }}
           </select>
-          <label class="sort-label" for="addressSearch" data-i18n="dash.label_address_search">地址检索</label>
-          <input id="addressSearch" class="search-input" type="text" name="address" value="{{ .AddressQuery }}" data-i18n-ph="dash.ph_address_search" placeholder="输入 Tron 地址片段快速过滤">
+          <input id="addressSearch" class="search-input" type="text" name="address" value="{{ .AddressQuery }}" data-i18n-ph="dash.ph_address_search" placeholder="输入 Tron 地址片段快速过滤" aria-label="地址检索" data-i18n-aria="dash.label_address_search">
           <button class="btn" type="submit" data-i18n="dash.search_btn">检索</button>
         </form>
         <button class="btn" type="button" onclick="handleBatchRefreshBalance()" data-i18n="dash.batch_refresh">批量更新余额</button>

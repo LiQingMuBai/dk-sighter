@@ -1141,7 +1141,7 @@
             <button class="button button-brand" type="submit" data-i18n="bsc.search_btn">检索</button>
           </form>
           <div class="toolbar-primary-actions">
-            <button id="manualFullRefreshBtn" class="button button-brand" type="button" onclick="handleManualFullRefreshBSC()" data-i18n="bsc.manual_refresh" hidden>手动全量更新</button>
+            <button id="manualFullRefreshBtn" class="button button-brand" type="button" onclick="handleManualFullRefreshBSC()" data-i18n="bsc.manual_refresh" hidden>全量更新</button>
             <button class="button button-brand" type="button" onclick="handleBatchRefreshBalance()" data-i18n="bsc.batch_refresh">批量更新余额</button>
             <button id="batchTransferGasBtn" class="button button-brand" type="button" onclick="handleBatchTransferBSCGas()" data-i18n="bsc.batch_transfer">批量转手续费</button>
           </div>
@@ -2066,7 +2066,7 @@
       "bsc.filter_tag": ["Tag", "标签"],
       "bsc.search_ph": ["Enter BSC address fragment to filter", "输入 BSC 地址片段快速过滤"],
       "bsc.search_btn": ["Search", "检索"],
-      "bsc.manual_refresh": ["Manual Full Refresh", "手动全量更新"],
+      "bsc.manual_refresh": ["Full Refresh", "全量更新"],
       "bsc.manual_running": ["Manual task in progress", "有手动任务执行中"],
       "bsc.scheduled_running": ["Scheduled task running", "有后台定时任务运行中"],
       "bsc.batch_refresh": ["Batch Refresh Balances", "批量更新余额"],
@@ -2120,11 +2120,11 @@
       "bsc.updating": ["Updating...", "更新中..."],
       "bsc.refresh_failed": ["Failed to refresh balance", "更新余额失败"],
       "bsc.refresh_success": ["Balance updated", "地址余额更新成功"],
-      "bsc.manual_confirm_msg": ["Start a manual full refresh of all BSC watched addresses? The system runs it in the background in pages; it cannot be repeated within 20 minutes.", "确认开始手动全量更新全部 BSC 关注地址余额吗？系统会后台分页执行，20 分钟内不能重复操作。"],
+      "bsc.manual_confirm_msg": ["Start a full refresh of all BSC watched addresses? The system runs it in the background in pages; it cannot be repeated within 20 minutes.", "确认开始全量更新全部 BSC 关注地址余额吗？系统会后台分页执行，20 分钟内不能重复操作。"],
       "bsc.confirm_start": ["Start", "确认开始"],
       "bsc.starting": ["Starting...", "启动中..."],
-      "bsc.manual_start_failed": ["Failed to start manual full refresh", "手动全量更新启动失败"],
-      "bsc.manual_started": ["Manual full refresh started", "已开始手动全量更新余额"],
+      "bsc.manual_start_failed": ["Failed to start full refresh", "全量更新启动失败"],
+      "bsc.manual_started": ["Full refresh started", "已开始全量更新余额"],
       "bsc.transfer_confirm_msg": ["Send 0.001 BNB gas fee to {address}?", "确认给地址 {address} 转 0.001 BNB 手续费吗？"],
       "bsc.confirm_transfer": ["Confirm Transfer", "确认转账"],
       "bsc.transferring": ["Transferring...", "转账中..."],
