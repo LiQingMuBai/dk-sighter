@@ -20,6 +20,11 @@ const tronBackupTargetModeGapRepair = "gap-repair"
 const tronBackupTargetModeTakeover = "takeover"
 const tronBackupTakeoverMainRecheckIntervalBlocks int64 = 5
 
+// tronBackupSolidProbeInterval 是 head 模式下 solid 高度探针的最小间隔。
+// head 模式下 solid 高度只用于状态日志，不会参与扫链决策，因此按周期缓存复用，
+// 把每轮扫描的探测请求从 2 次（head + solid）降到 1 次。
+const tronBackupSolidProbeInterval = 60 * time.Second
+
 type TronBackupSync struct {
 	client            *tron.Client
 	repo              *repository.DB
@@ -33,6 +38,11 @@ type TronBackupSync struct {
 	logger            *log.Logger
 	mainStaleDuration time.Duration
 	skipToLatest      bool
+
+	// solidMu/solidBlock/solidAt 缓存 head 模式下的 solid 高度探针结果。
+	solidMu    sync.Mutex
+	solidBlock int64
+	solidAt    time.Time
 
 	triggerCh chan struct{}
 	runMu     sync.Mutex
@@ -121,17 +131,23 @@ func (s *TronBackupSync) scan(ctx context.Context) error {
 		headBlock = value
 		return nil
 	})
-	group.Go(func() error {
-		value, err := s.client.GetSolidBlockNumber(groupCtx)
-		if err != nil {
-			solidBlockErr = err
+	if s.blockSource == "solid" {
+		group.Go(func() error {
+			value, err := s.client.GetSolidBlockNumber(groupCtx)
+			if err != nil {
+				solidBlockErr = err
+				return nil
+			}
+			solidBlock = value
 			return nil
-		}
-		solidBlock = value
-		return nil
-	})
+		})
+	}
 	if err := group.Wait(); err != nil {
 		return err
+	}
+	if s.blockSource != "solid" {
+		// head 模式下 solid 高度仅用于状态日志，走周期缓存，避免每轮都探测。
+		solidBlock, solidBlockErr = s.probeSolidBlockCached(ctx)
 	}
 	if solidBlockErr != nil {
 		if s.blockSource == "solid" {
@@ -253,6 +269,30 @@ func (s *TronBackupSync) scan(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// probeSolidBlockCached 返回 head 模式下用于状态日志的 solid 高度。
+// 结果按 tronBackupSolidProbeInterval 缓存复用，solid 高度在该模式下不影响扫链决策，
+// 因此可以把每轮扫描的探测请求从 2 次（head + solid）降到 1 次。
+func (s *TronBackupSync) probeSolidBlockCached(ctx context.Context) (int64, error) {
+	s.solidMu.Lock()
+	cached := s.solidBlock
+	at := s.solidAt
+	s.solidMu.Unlock()
+
+	if !at.IsZero() && time.Since(at) <= tronBackupSolidProbeInterval {
+		return cached, nil
+	}
+
+	value, err := s.client.GetSolidBlockNumber(ctx)
+	if err != nil {
+		return 0, err
+	}
+	s.solidMu.Lock()
+	s.solidBlock = value
+	s.solidAt = time.Now()
+	s.solidMu.Unlock()
+	return value, nil
 }
 
 func (s *TronBackupSync) resolveTargetBlock(ctx context.Context, latestBlock int64) (int64, bool, string, error) {

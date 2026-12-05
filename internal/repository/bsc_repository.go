@@ -42,10 +42,10 @@ const (
 )
 
 func CountActiveBSCWatchAddresses(ctx context.Context, repo any) (int, error) {
-	return CountActiveBSCWatchAddressesByQuery(ctx, repo, "")
+	return CountActiveBSCWatchAddressesByQuery(ctx, repo, "", "")
 }
 
-func CountActiveBSCWatchAddressesByQuery(ctx context.Context, repo any, addressQuery string) (int, error) {
+func CountActiveBSCWatchAddressesByQuery(ctx context.Context, repo any, addressQuery, mnemonicTag string) (int, error) {
 	executor, err := resolveBSCExecutor(repo)
 	if err != nil {
 		return 0, err
@@ -56,7 +56,11 @@ SELECT COUNT(1)
 FROM bsc_watch_addresses
 WHERE status = 1
 `
-	args := make([]any, 0, 1)
+	args := make([]any, 0, 2)
+	if value := strings.TrimSpace(mnemonicTag); value != "" {
+		query += "  AND mnemonic_tag = ?\n"
+		args = append(args, value)
+	}
 	if value := strings.ToLower(strings.TrimSpace(addressQuery)); value != "" {
 		query += "  AND LOWER(address) LIKE ?\n"
 		args = append(args, "%"+value+"%")
@@ -67,6 +71,37 @@ WHERE status = 1
 		return 0, err
 	}
 	return total, nil
+}
+
+func ListBSCWatchAddressMnemonicTags(ctx context.Context, repo any) ([]string, error) {
+	executor, err := resolveBSCExecutor(repo)
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := executor.QueryContext(ctx, `
+SELECT DISTINCT mnemonic_tag
+FROM bsc_watch_addresses
+WHERE status = 1 AND mnemonic_tag <> ''
+ORDER BY mnemonic_tag
+`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	tags := make([]string, 0)
+	for rows.Next() {
+		var tag string
+		if err := rows.Scan(&tag); err != nil {
+			return nil, err
+		}
+		tags = append(tags, tag)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return tags, nil
 }
 
 func GetBSCDashboardSummary(ctx context.Context, repo any) (BSCDashboardSummary, error) {
@@ -179,16 +214,17 @@ LIMIT 1
 }
 
 func ListBSCDashboardRecords(ctx context.Context, repo any, limit, offset int, sort BSCDashboardSort) ([]BSCDashboardRecord, error) {
-	return ListBSCDashboardRecordsByQuery(ctx, repo, limit, offset, sort, "")
+	return ListBSCDashboardRecordsByQuery(ctx, repo, limit, offset, sort, "", "")
 }
 
-func ListBSCDashboardRecordsByQuery(ctx context.Context, repo any, limit, offset int, sort BSCDashboardSort, addressQuery string) ([]BSCDashboardRecord, error) {
+func ListBSCDashboardRecordsByQuery(ctx context.Context, repo any, limit, offset int, sort BSCDashboardSort, addressQuery, mnemonicTag string) ([]BSCDashboardRecord, error) {
 	executor, err := resolveBSCExecutor(repo)
 	if err != nil {
 		return nil, err
 	}
 
-	orderBy := "COALESCE(usdt.balance, 0) DESC, w.id DESC"
+	// Default ordering: USDT balance desc takes the highest priority, then BNB balance desc as tie-breaker.
+	orderBy := "COALESCE(usdt.balance, 0) DESC, COALESCE(bnb.balance, 0) DESC, w.id DESC"
 	switch sort {
 	case BSCDashboardSortUSDTAsc:
 		orderBy = "COALESCE(usdt.balance, 0) ASC, w.id DESC"
@@ -200,8 +236,15 @@ func ListBSCDashboardRecordsByQuery(ctx context.Context, repo any, limit, offset
 		sort = BSCDashboardSortUSDTDesc
 	}
 
+	subWhere := "WHERE status = 1"
+	subArgs := make([]any, 0, 1)
+	if value := strings.TrimSpace(mnemonicTag); value != "" {
+		subWhere += " AND mnemonic_tag = ?"
+		subArgs = append(subArgs, value)
+	}
+
 	where := ""
-	args := make([]any, 0, 3)
+	args := make([]any, 0, 1)
 	if value := strings.ToLower(strings.TrimSpace(addressQuery)); value != "" {
 		where = "WHERE LOWER(w.address) LIKE ?"
 		args = append(args, "%"+value+"%")
@@ -219,7 +262,7 @@ SELECT
 FROM (
 	SELECT id, address, updated_at
 	FROM bsc_watch_addresses
-	WHERE status = 1
+	%s
 ) w
 LEFT JOIN (
 	SELECT LOWER(address) AS address, MAX(updated_at) AS updated_at
@@ -234,11 +277,14 @@ LEFT JOIN bsc_asset_balances usdt
 %s
 ORDER BY %s
 LIMIT ? OFFSET ?
-`, where, orderBy)
+`, subWhere, where, orderBy)
 
-	args = append(args, limit, offset)
+	boundArgs := make([]any, 0, len(subArgs)+len(args)+2)
+	boundArgs = append(boundArgs, subArgs...)
+	boundArgs = append(boundArgs, args...)
+	boundArgs = append(boundArgs, limit, offset)
 
-	rows, err := executor.QueryContext(ctx, query, args...)
+	rows, err := executor.QueryContext(ctx, query, boundArgs...)
 	if err != nil {
 		return nil, err
 	}

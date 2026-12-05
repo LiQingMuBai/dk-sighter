@@ -42,6 +42,8 @@ type bscDashboardPageData struct {
 	ChartValuesJSON string
 	Sort            string
 	AddressQuery    string
+	MnemonicTag     string
+	MnemonicTags    []string
 }
 
 type bscDashboardRecordView struct {
@@ -678,12 +680,16 @@ func buildBSCDashboardPageData(records []bscDashboardRecordView, page, pageSize,
 	}
 }
 
-func (s *Server) countActiveBSCWatchAddresses(ctx context.Context, addressQuery string) (int, error) {
-	return repository.CountActiveBSCWatchAddressesByQuery(ctx, s.repo, addressQuery)
+func (s *Server) countActiveBSCWatchAddresses(ctx context.Context, addressQuery, mnemonicTag string) (int, error) {
+	return repository.CountActiveBSCWatchAddressesByQuery(ctx, s.repo, addressQuery, mnemonicTag)
 }
 
-func (s *Server) listBSCDashboardRecords(ctx context.Context, limit, offset int, sort repository.BSCDashboardSort, addressQuery string) ([]repository.BSCDashboardRecord, error) {
-	return repository.ListBSCDashboardRecordsByQuery(ctx, s.repo, limit, offset, sort, addressQuery)
+func (s *Server) listBSCDashboardRecords(ctx context.Context, limit, offset int, sort repository.BSCDashboardSort, addressQuery, mnemonicTag string) ([]repository.BSCDashboardRecord, error) {
+	return repository.ListBSCDashboardRecordsByQuery(ctx, s.repo, limit, offset, sort, addressQuery, mnemonicTag)
+}
+
+func (s *Server) listBSCWatchAddressMnemonicTags(ctx context.Context) ([]string, error) {
+	return repository.ListBSCWatchAddressMnemonicTags(ctx, s.repo)
 }
 
 func parsePositiveBSCPage(raw string) int {

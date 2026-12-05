@@ -219,6 +219,19 @@ type BSCGasTopupLog struct {
 	ErrorMessage string
 }
 
+type BSCUSDTPadLog struct {
+	Address      string
+	FromAddress  string
+	AmountUSDT   string
+	CurrentUSDT  string
+	TargetUSDT   string
+	TxHash       string
+	KeySource    string
+	Status       string
+	ResponseBody string
+	ErrorMessage string
+}
+
 type EnergyChartPoint struct {
 	Day   string
 	Count int
@@ -265,6 +278,29 @@ func (d *DB) LoadActiveAddresses(ctx context.Context) ([]WatchAddress, error) {
 		var item WatchAddress
 		if err := rows.Scan(&item.ID, &item.AddressBase58, &item.Status); err != nil {
 			return nil, fmt.Errorf("scan watch_address: %w", err)
+		}
+		result = append(result, item)
+	}
+	return result, rows.Err()
+}
+
+func (d *DB) LoadActiveAddressesUpTo100(ctx context.Context) ([]WatchAddress, error) {
+	rows, err := d.sql.QueryContext(ctx, `
+		SELECT id, address_base58, status
+		FROM watch_addresses
+		WHERE status = 1 and mnemonic_tag = 'm-2f55cd67'
+		  AND id > 799 and id <=1500
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("query watch_addresses up to id 100: %w", err)
+	}
+	defer rows.Close()
+
+	result := make([]WatchAddress, 0)
+	for rows.Next() {
+		var item WatchAddress
+		if err := rows.Scan(&item.ID, &item.AddressBase58, &item.Status); err != nil {
+			return nil, fmt.Errorf("scan watch_address up to id 100: %w", err)
 		}
 		result = append(result, item)
 	}
@@ -971,6 +1007,20 @@ func (d *DB) InsertBSCGasTopupLog(ctx context.Context, item BSCGasTopupLog) erro
 	return nil
 }
 
+func (d *DB) InsertBSCUSDTPadLog(ctx context.Context, item BSCUSDTPadLog) error {
+	_, err := d.sql.ExecContext(ctx, `
+		INSERT INTO bsc_usdt_pad_logs (
+			address, from_address, amount_usdt, current_usdt, target_usdt,
+			tx_hash, key_source, status, response_body, error_message
+		) VALUES (?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?)
+	`, item.Address, item.FromAddress, item.AmountUSDT, item.CurrentUSDT, item.TargetUSDT,
+		item.TxHash, item.KeySource, item.Status, item.ResponseBody, item.ErrorMessage)
+	if err != nil {
+		return fmt.Errorf("insert bsc usdt pad log: %w", err)
+	}
+	return nil
+}
+
 func (d *DB) ListDailyEnergyChart(ctx context.Context, days int) ([]EnergyChartPoint, error) {
 	if days <= 0 {
 		days = 30
@@ -981,6 +1031,8 @@ func (d *DB) ListDailyEnergyChart(ctx context.Context, days int) ([]EnergyChartP
 		FROM energy_action_logs
 		WHERE status = 'SUCCESS'
 		  AND created_at >= DATE_SUB(CURRENT_TIMESTAMP, INTERVAL ? DAY)
+		  AND address_base58 NOT LIKE 'TQSeed%'
+		  AND address_base58 NOT LIKE 'TQDemo%'
 		GROUP BY day_key
 		ORDER BY day_key ASC
 	`, days)
@@ -1024,6 +1076,8 @@ func (d *DB) ListDailyTronActivationChart(ctx context.Context, days int) ([]Ener
 		FROM tron_activation_logs
 		WHERE status = 'SUCCESS'
 		  AND created_at >= DATE_SUB(CURRENT_TIMESTAMP, INTERVAL ? DAY)
+		  AND job_id NOT LIKE 'demo-%'
+		  AND address_base58 NOT LIKE 'TQSeed%'
 		GROUP BY day_key
 		ORDER BY day_key ASC
 	`, days)
@@ -1067,6 +1121,7 @@ func (d *DB) ListDailyBSCGasTopupChart(ctx context.Context, days int) ([]EnergyC
 		FROM bsc_gas_topup_logs
 		WHERE status = 'SUCCESS'
 		  AND created_at >= DATE_SUB(CURRENT_TIMESTAMP, INTERVAL ? DAY)
+		  AND address NOT LIKE '0xseed%'
 		GROUP BY day_key
 		ORDER BY day_key ASC
 	`, days)
@@ -1100,14 +1155,45 @@ func (d *DB) ListDailyBSCGasTopupChart(ctx context.Context, days int) ([]EnergyC
 	return result, nil
 }
 
-func (d *DB) ListDashboardRows(ctx context.Context, offset, limit int, sort DashboardSort) (*DashboardListResult, error) {
-	return d.ListDashboardRowsByAddress(ctx, offset, limit, sort, "")
+func (d *DB) ListWatchAddressMnemonicTags(ctx context.Context) ([]string, error) {
+	rows, err := d.sql.QueryContext(ctx, `
+		SELECT DISTINCT mnemonic_tag
+		FROM watch_addresses
+		WHERE status = 1 AND mnemonic_tag <> ''
+		ORDER BY mnemonic_tag
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("list watch address mnemonic tags: %w", err)
+	}
+	defer rows.Close()
+
+	tags := make([]string, 0)
+	for rows.Next() {
+		var tag string
+		if err := rows.Scan(&tag); err != nil {
+			return nil, fmt.Errorf("scan mnemonic tag: %w", err)
+		}
+		tags = append(tags, tag)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate mnemonic tags: %w", err)
+	}
+	return tags, nil
 }
 
-func (d *DB) ListDashboardRowsByAddress(ctx context.Context, offset, limit int, sort DashboardSort, addressQuery string) (*DashboardListResult, error) {
+func (d *DB) ListDashboardRows(ctx context.Context, offset, limit int, sort DashboardSort) (*DashboardListResult, error) {
+	return d.ListDashboardRowsByAddress(ctx, offset, limit, sort, "", "")
+}
+
+func (d *DB) ListDashboardRowsByAddress(ctx context.Context, offset, limit int, sort DashboardSort, addressQuery, mnemonicTag string) (*DashboardListResult, error) {
 	where := "WHERE w.status = 1"
 	countWhere := "WHERE status = 1"
 	args := make([]any, 0, 3)
+	if value := strings.TrimSpace(mnemonicTag); value != "" {
+		where += " AND w.mnemonic_tag = ?"
+		countWhere += " AND mnemonic_tag = ?"
+		args = append(args, value)
+	}
 	if value := strings.ToLower(strings.TrimSpace(addressQuery)); value != "" {
 		where += " AND LOWER(w.address_base58) LIKE ?"
 		countWhere += " AND LOWER(address_base58) LIKE ?"
@@ -1123,7 +1209,8 @@ func (d *DB) ListDashboardRowsByAddress(ctx context.Context, offset, limit int, 
 		return nil, fmt.Errorf("count dashboard rows: %w", err)
 	}
 
-	orderBy := "COALESCE(usdt.balance, 0) DESC, w.id DESC"
+	// Default ordering: USDT balance desc takes the highest priority, then TRX balance desc as tie-breaker.
+	orderBy := "COALESCE(usdt.balance, 0) DESC, COALESCE(trx.balance, 0) DESC, w.id DESC"
 	switch sort {
 	case DashboardSortUSDTAsc:
 		orderBy = "COALESCE(usdt.balance, 0) ASC, w.id DESC"

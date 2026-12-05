@@ -1,0 +1,43 @@
+# key-gen-from-mnemonic 工具的示例配置文件
+# 使用方法：
+#   复制此文件为 key-gen.yaml，填写真实参数，然后运行：
+#     go run ./cmd/key-gen-from-mnemonic -config configs/key-gen.yaml
+#
+# 优先级说明：命令行显式传参 > 本 yaml 配置文件 > 默认值
+# 例如 yaml 里 mnemonic 已填，但命令行又加了 -mnemonic "xxx"，则以命令行为准。
+
+# 助记词（12 或 24 个单词，空格或换行分隔均可，解析时会自动规范化）
+# 留空则运行时会提示从 stdin 交互式粘贴
+mnemonic: |
+  abandon abandon abandon abandon abandon abandon
+  abandon abandon abandon abandon abandon about
+
+# 运行模式（可省略，程序会根据下方字段自动推断）
+#   search   ：根据 target 搜索匹配地址，找到后输出私钥（只要填了 target，默认就是这个）
+#   single   ：只导出 index 指定的单个钱包（只要 index>=0，默认就是这个）
+#   batch    ：批量导出 index 0 ~ count-1 的钱包（默认 mode）
+#   generate ：生成新助记词（只要 generate:true，默认就是这个）
+mode: search
+
+# ---------------- search 模式 ----------------
+# 目标地址（TRON base58 以 T 开头，或 BSC/EVM 0x 格式）
+# 程序会根据前缀自动选择扫描 TRON 路径 / BSC 路径，或两边都扫
+target: "TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE"
+
+# 搜索时的最大索引上限（每条链实际最多只会扫到 5000，见 perChainMaxIndex 代码常量）
+max_index: 100000
+
+# ---------------- single 模式 ----------------
+# 要导出的单个钱包索引（从 0 开始）
+# index: 0
+
+# ---------------- batch 模式 ----------------
+# 批量导出数量（导出 index 0 ~ count-1）
+# count: 5
+
+# ---------------- generate 模式 ----------------
+# 是否生成新助记词（true 时忽略 mnemonic 字段）
+generate: false
+
+# 生成新助记词时的单词数：12（128bit 熵）或 24（256bit 熵）
+words: 12

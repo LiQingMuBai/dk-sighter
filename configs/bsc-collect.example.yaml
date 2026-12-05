@@ -1,0 +1,79 @@
+# 场景B：所有参数写 yaml，自动走 BSC 归集（USDT + BNB）
+# 使用步骤：
+#   1. 复制为 configs/bsc-collect.yaml，填好 mnemonic / destination / rpc_url
+#   2. 先跑「仅显示余额」模式：
+#        sweep_enabled: false（或 preview_only: true，两者等价；都写且冲突时会报错）
+#        go run ./cmd/bsc-collect -config configs/bsc-collect.yaml
+#   3. 确认候选钱包和金额都正确后，真正归集（两种方式二选一）：
+#        a) 修改下面 sweep_enabled: true
+#        b) 命令行追加 -sweep / -execute 覆盖
+#           go run ./cmd/bsc-collect -config configs/bsc-collect.yaml -sweep
+
+# ---- ⚠️  最重要的开关：false = 只显示余额（安全，不发交易），true = 真正归集（会广播交易扣币）----
+sweep_enabled: false
+# 兼容参数，和上面含义完全相反（true = 仅显示余额）；两者写一个就行，都写且冲突会报错
+
+# ======== 必填项 ========
+
+# 你的助记词（12 或 24 个单词）
+# ⚠️ 推荐用单行双引号包裹写法，避免 YAML 多行 | 缩进没做好导致空值
+mnemonic: "word1 word2 word3 word4 word5 word6 word7 word8 word9 word10 word11 word12"
+
+# 归集目标地址（所有钱最终打到这个钱包），必须是 BSC/EVM 0x 格式
+destination: "0x1823dc105c542182b184C0928E648Ab5ded9A76a"
+
+# BSC 节点 RPC HTTP URL
+#   公共免费节点（挑一个可用的）:
+#     - https://bsc-dataseed.binance.org
+#     - https://bsc-dataseed1.defibit.io
+#     - https://bsc-dataseed1.ninicoin.io
+#   或者你自己/getblock/ankr/quicknode 的付费节点
+rpc_url: "https://bsc-dataseed.binance.org"
+
+# ======== 可选项（默认值已调好，按需改）========
+
+# USDT 合约地址（BSC 主网默认就是下面这个，一般不用改）
+usdt_contract: "0x55d398326f99059fF775485246999027B3197955"
+
+# 要扫描的 BIP44 派生索引范围：m/44'/60'/0'/0/<start> ~ m/44'/60'/0'/0/<end>（含两端）
+# 默认 0~5000，扫 5001 个钱包；如果你的钱包更多，把 end 调大即可
+start_index: 0
+end_index: 5000
+
+# 归集阈值（余额 <= 这个数就不扫，防止手续费都不够）
+# 单位均为对应代币本位：USDT 是美元，BNB 是 BNB 个数
+# ⚠️ USDT 归集有代码兜底：即使把下面设成 0.5，程序实际也按 >=1 执行
+usdt_threshold: "1"
+# ⚠️ BNB 归集策略：只要余额 > 0 就尝试归集；自动扣除 gas 后，剩下的全部发送
+#    所以 bnb_threshold 实际不生效（仅用于 sweep_token=bnb-only 时的保守筛选）
+bnb_threshold: "0"
+
+# ⚠️ BNB 归集采用「全归集策略」：bnb_reserve_wei 这个字段已不再生效，只是做兼容保留
+# 现在的逻辑：只要 BNB > 0 就归集，扣除实际 gas 成本后剩余全部发送
+#   - 如果 sweep_token=both 且该地址还有 USDT 要扫，会先预留 USDT 的 gas 成本
+#   - 再扣除本笔 BNB 转账的 gas 成本（gasPrice × gas_limit_bnb）
+#   - 扣完后还有余额的话，全部发给目标地址；否则跳过
+bnb_reserve_wei: "0"
+
+# 归集哪种代币
+#   usdt  —— 只归 USDT
+#   bnb   —— 只归 BNB（也可写成 bsc，效果相同）
+#   both  —— USDT + BNB 都归（默认）
+sweep_token: "both"
+
+# 预览模式：true=只扫描+打印候选，不发任何交易；false=真正发交易广播
+# 强烈建议先跑 true 预览无误后，再改成 false 或 CLI 加 -execute
+preview_only: true
+
+# RPC 请求间最小间隔毫秒（默认 21ms 匹配官方 bsc-client 限流，避免 429）
+min_request_interval_ms: 21
+
+# ======== gas 相关（留空则自动从链上取）========
+
+# 手动 gas price（单位 GWEI），留空=自动查链上最新 gasPrice
+#   例：gas_price_gwei: "3"  表示 3 GWEI = 3_000_000_000 WEI
+gas_price_gwei: ""
+
+# 手动 gas limit，留空使用推荐默认
+gas_limit_usdt: 65000
+gas_limit_bnb: 31000

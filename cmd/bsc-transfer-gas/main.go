@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/ecdsa"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"flag"
@@ -31,6 +32,10 @@ import (
 const (
 	defaultPrivateKeyFile = "configs/bsc_gas_private_key.txt"
 	transferDelay         = 5 * time.Second
+	// balanceCacheFreshWindow bounds how long a cached balance may skip on-chain
+	// lookups; older entries always fall back to the RPC so balance changes are
+	// picked up within the window.
+	balanceCacheFreshWindow = 6 * time.Hour
 )
 
 var (
@@ -42,6 +47,26 @@ var (
 type bscWatchAddress struct {
 	ID      int64
 	Address string
+	// CachedUSDT / CacheUpdatedAt come from bsc_asset_balances and are used as a
+	// pre-filter so addresses with no balance are not queried on-chain again.
+	CachedUSDT     sql.NullString
+	CacheUpdatedAt sql.NullTime
+}
+
+// freshCachedUSDT returns the cached USDT balance when it is still inside the
+// freshness window. ok=false means the caller must query the chain.
+func freshCachedUSDT(item bscWatchAddress, window time.Duration) (decimal.Decimal, bool) {
+	if !item.CachedUSDT.Valid || !item.CacheUpdatedAt.Valid {
+		return decimal.Zero, false
+	}
+	if window > 0 && time.Since(item.CacheUpdatedAt.Time) > window {
+		return decimal.Zero, false
+	}
+	value, err := decimal.NewFromString(strings.TrimSpace(item.CachedUSDT.String))
+	if err != nil {
+		return decimal.Zero, false
+	}
+	return value, true
 }
 
 func main() {
@@ -77,7 +102,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("load bsc private key failed: %v", err)
 	}
-	log.Printf("bsc gas transfer started: from=%s key_source=%s", fromAddress, keySource)
+	log.Printf("bsc gas transfer started: from=%s key_source=%s cache_window=%s", fromAddress, keySource, balanceCacheFreshWindow)
 
 	addresses, err := loadActiveBSCWatchAddresses(ctx, repo)
 	if err != nil {
@@ -91,6 +116,7 @@ func main() {
 	successCount := 0
 	skipCount := 0
 	failCount := 0
+	cacheSkipCount := 0
 
 	for _, item := range addresses {
 		select {
@@ -100,57 +126,69 @@ func main() {
 		default:
 		}
 
-		balanceCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-		balance, err := bscClient.GetBNBBalance(balanceCtx, item.Address)
-		cancel()
-		if err != nil {
-			failCount++
-			log.Printf("query bnb balance failed: id=%d address=%s err=%v", item.ID, item.Address, err)
-			_ = insertBSCGasLog(ctx, repo, item.Address, fromAddress, transferAmountBNB.StringFixed(3), "", "", "", keySource, "FAILED", map[string]any{
-				"id":            item.ID,
-				"step":          "get_balance",
-				"from_address":  fromAddress,
-				"transfer_bnb":  transferAmountBNB.StringFixed(3),
-				"current_bnb":   "",
-				"key_source":    keySource,
-				"error_message": err.Error(),
-			}, err.Error())
+		// Cache pre-filter: a fresh cached USDT balance at or below the threshold
+		// cannot qualify for a top-up, so skip the on-chain lookups entirely.
+		if cachedUSDT, ok := freshCachedUSDT(item, balanceCacheFreshWindow); ok && cachedUSDT.LessThanOrEqual(minUSDTBalance) {
+			cacheSkipCount++
 			continue
 		}
 
+		// USDT is queried first: the rule requires USDT above the threshold, so a
+		// disqualified address never needs the BNB lookup.
 		usdtCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		usdtBalance, err := bscClient.GetUSDTBalance(usdtCtx, item.Address)
 		cancel()
 		if err != nil {
 			failCount++
 			log.Printf("query usdt balance failed: id=%d address=%s err=%v", item.ID, item.Address, err)
-			_ = insertBSCGasLog(ctx, repo, item.Address, fromAddress, transferAmountBNB.StringFixed(3), balance.StringFixed(18), "", "", keySource, "FAILED", map[string]any{
+			_ = insertBSCGasLog(ctx, repo, item.Address, fromAddress, transferAmountBNB.StringFixed(3), "", "", "", keySource, "FAILED", map[string]any{
 				"id":            item.ID,
 				"step":          "get_usdt_balance",
 				"from_address":  fromAddress,
 				"transfer_bnb":  transferAmountBNB.StringFixed(3),
-				"current_bnb":   balance.StringFixed(18),
+				"current_bnb":   "",
 				"current_usdt":  "",
 				"key_source":    keySource,
 				"error_message": err.Error(),
 			}, err.Error())
 			continue
 		}
+		_ = repository.UpsertBSCBalance(ctx, repo, item.Address, "USDT", usdtBalance.String())
 
 		if !usdtBalance.GreaterThan(minUSDTBalance) {
 			skipCount++
 			log.Printf("skip gas transfer: id=%d address=%s usdt_balance=%s <= %s", item.ID, item.Address, usdtBalance.StringFixed(6), minUSDTBalance.StringFixed(0))
-			_ = insertBSCGasLog(ctx, repo, item.Address, fromAddress, transferAmountBNB.StringFixed(3), balance.StringFixed(18), usdtBalance.StringFixed(6), "", keySource, "SKIPPED", map[string]any{
+			_ = insertBSCGasLog(ctx, repo, item.Address, fromAddress, transferAmountBNB.StringFixed(3), "", usdtBalance.StringFixed(6), "", keySource, "SKIPPED", map[string]any{
 				"id":           item.ID,
 				"from_address": fromAddress,
 				"transfer_bnb": transferAmountBNB.StringFixed(3),
-				"current_bnb":  balance.StringFixed(18),
+				"current_bnb":  "",
 				"current_usdt": usdtBalance.StringFixed(6),
 				"reason":       "usdt_not_above_threshold",
 				"key_source":   keySource,
 			}, "")
 			continue
 		}
+
+		balanceCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		balance, err := bscClient.GetBNBBalance(balanceCtx, item.Address)
+		cancel()
+		if err != nil {
+			failCount++
+			log.Printf("query bnb balance failed: id=%d address=%s err=%v", item.ID, item.Address, err)
+			_ = insertBSCGasLog(ctx, repo, item.Address, fromAddress, transferAmountBNB.StringFixed(3), "", usdtBalance.StringFixed(6), "", keySource, "FAILED", map[string]any{
+				"id":            item.ID,
+				"step":          "get_balance",
+				"from_address":  fromAddress,
+				"transfer_bnb":  transferAmountBNB.StringFixed(3),
+				"current_bnb":   "",
+				"current_usdt":  usdtBalance.StringFixed(6),
+				"key_source":    keySource,
+				"error_message": err.Error(),
+			}, err.Error())
+			continue
+		}
+		_ = repository.UpsertBSCBalance(ctx, repo, item.Address, "BNB", balance.String())
 
 		if balance.GreaterThan(skipBalanceBNB) {
 			skipCount++
@@ -205,7 +243,7 @@ func main() {
 		}
 	}
 
-	log.Printf("bsc gas transfer finished: total=%d success=%d skipped=%d failed=%d", len(addresses), successCount, skipCount, failCount)
+	log.Printf("bsc gas transfer finished: total=%d success=%d skipped=%d failed=%d cache_skipped=%d", len(addresses), successCount, skipCount, failCount, cacheSkipCount)
 }
 
 func sendBNB(ctx context.Context, client *bsc.Client, privateKey *ecdsa.PrivateKey, fromAddress string, toAddress string, amount decimal.Decimal) (string, error) {
@@ -267,10 +305,12 @@ func sendBNB(ctx context.Context, client *bsc.Client, privateKey *ecdsa.PrivateK
 
 func loadActiveBSCWatchAddresses(ctx context.Context, repo *repository.DB) ([]bscWatchAddress, error) {
 	rows, err := repo.QueryContext(ctx, `
-		SELECT id, LOWER(address)
-		FROM bsc_watch_addresses
-		WHERE status = 1
-		ORDER BY id ASC
+		SELECT a.id, LOWER(a.address), b.balance, b.updated_at
+		FROM bsc_watch_addresses a
+		LEFT JOIN bsc_asset_balances b
+			ON b.address = LOWER(a.address) AND b.asset_code = 'USDT'
+		WHERE a.status = 1
+		ORDER BY a.id ASC
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("query bsc_watch_addresses: %w", err)
@@ -280,7 +320,7 @@ func loadActiveBSCWatchAddresses(ctx context.Context, repo *repository.DB) ([]bs
 	result := make([]bscWatchAddress, 0)
 	for rows.Next() {
 		var item bscWatchAddress
-		if err := rows.Scan(&item.ID, &item.Address); err != nil {
+		if err := rows.Scan(&item.ID, &item.Address, &item.CachedUSDT, &item.CacheUpdatedAt); err != nil {
 			return nil, fmt.Errorf("scan bsc_watch_address: %w", err)
 		}
 		item.Address = strings.ToLower(strings.TrimSpace(item.Address))

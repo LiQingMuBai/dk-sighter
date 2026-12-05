@@ -9,6 +9,7 @@ import (
 	"io"
 	"math/big"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -129,6 +130,40 @@ func (c *Client) GetBlockByNumber(ctx context.Context, blockNumber uint64) (*Blo
 	}, nil
 }
 
+// GetBlockTimestamp 只取块头时间戳（fullTx=false），用于不需要交易列表的场景。
+func (c *Client) GetBlockTimestamp(ctx context.Context, blockNumber uint64) (uint64, error) {
+	var resp struct {
+		Timestamp string `json:"timestamp"`
+	}
+	if err := c.call(ctx, "eth_getBlockByNumber", []any{fmt.Sprintf("0x%x", blockNumber), false}, &resp); err != nil {
+		return 0, err
+	}
+	return parseHexUint64(resp.Timestamp)
+}
+
+// BlockNumberAtOrAfter 返回时间戳不早于 targetUnixSeconds 的最小块高。
+// 使用二分查找，约 log2(head) 次 eth_getBlockByNumber(fullTx=false)，
+// 用于把“当天 00:00”直接换算成块高，避免逐块回退。
+func (c *Client) BlockNumberAtOrAfter(ctx context.Context, headBlock uint64, targetUnixSeconds int64) (uint64, error) {
+	if headBlock == 0 {
+		return 0, nil
+	}
+	low, high := uint64(0), headBlock
+	for low < high {
+		mid := low + (high-low)/2
+		timestamp, err := c.GetBlockTimestamp(ctx, mid)
+		if err != nil {
+			return 0, err
+		}
+		if int64(timestamp) >= targetUnixSeconds {
+			high = mid
+			continue
+		}
+		low = mid + 1
+	}
+	return low, nil
+}
+
 type ERC20Transfer struct {
 	BlockNumber uint64
 	TxHash      string
@@ -143,10 +178,37 @@ func (c *Client) GetUSDTTransfersByBlock(ctx context.Context, blockNumber uint64
 }
 
 func (c *Client) GetUSDTTransfersByRange(ctx context.Context, fromBlock, toBlock uint64) ([]ERC20Transfer, error) {
-	if c.usdtContract == "" {
+	if toBlock < fromBlock {
 		return []ERC20Transfer{}, nil
 	}
-	if toBlock < fromBlock {
+	filter := map[string]any{
+		"fromBlock": fmt.Sprintf("0x%x", fromBlock),
+		"toBlock":   fmt.Sprintf("0x%x", toBlock),
+		"address":   c.usdtContract,
+		"topics":    []any{"0x" + transferTopic},
+	}
+	return c.queryUSDTTransfers(ctx, filter)
+}
+
+// GetUSDTInboundTransfersByRange 只返回收款地址为 toAddress 的 USDT 转账日志。
+// 通过 topic2 过滤把返回集压到单地址，从而允许使用远大于逐块扫描的块区间。
+func (c *Client) GetUSDTInboundTransfersByRange(ctx context.Context, toAddress string, fromBlock, toBlock uint64) ([]ERC20Transfer, error) {
+	topic := topicFromAddress(toAddress)
+	if topic == "" {
+		return nil, fmt.Errorf("invalid to address: %s", toAddress)
+	}
+	filter := map[string]any{
+		"fromBlock": fmt.Sprintf("0x%x", fromBlock),
+		"toBlock":   fmt.Sprintf("0x%x", toBlock),
+		"address":   c.usdtContract,
+		"topics":    []any{"0x" + transferTopic, nil, topic},
+	}
+	return c.queryUSDTTransfers(ctx, filter)
+}
+
+// queryUSDTTransfers 执行一次 eth_getLogs 并把 Transfer 日志解码成 ERC20Transfer。
+func (c *Client) queryUSDTTransfers(ctx context.Context, filter map[string]any) ([]ERC20Transfer, error) {
+	if c.usdtContract == "" {
 		return []ERC20Transfer{}, nil
 	}
 
@@ -156,13 +218,6 @@ func (c *Client) GetUSDTTransfersByRange(ctx context.Context, fromBlock, toBlock
 		LogIndex        string   `json:"logIndex"`
 		Topics          []string `json:"topics"`
 		Data            string   `json:"data"`
-	}
-
-	filter := map[string]any{
-		"fromBlock": fmt.Sprintf("0x%x", fromBlock),
-		"toBlock":   fmt.Sprintf("0x%x", toBlock),
-		"address":   c.usdtContract,
-		"topics":    []any{"0x" + transferTopic},
 	}
 
 	if err := c.call(ctx, "eth_getLogs", []any{filter}, &resp); err != nil {
@@ -362,7 +417,10 @@ func (c *Client) SendRawTransaction(ctx context.Context, rawHex string) (string,
 	return strings.ToLower(strings.TrimSpace(out)), nil
 }
 
-func (c *Client) SubscribeNewHeads(ctx context.Context, onMessage func()) error {
+// SubscribeNewHeads 订阅 newHeads，并把 header 中的块高回调给调用方，
+// 使扫描循环无需再为每个块额外调用一次 eth_blockNumber。
+// 块高解析失败时回调 0，调用方需自行回退到 HTTP 查询。
+func (c *Client) SubscribeNewHeads(ctx context.Context, onMessage func(blockNumber uint64)) error {
 	if c.wssURL == "" {
 		return nil
 	}
@@ -394,10 +452,35 @@ func (c *Client) SubscribeNewHeads(ctx context.Context, onMessage func()) error 
 		if err != nil {
 			return fmt.Errorf("read websocket: %w", err)
 		}
-		if bytes.Contains(message, []byte(`"eth_subscription"`)) {
-			onMessage()
+		if !bytes.Contains(message, []byte(`"eth_subscription"`)) {
+			continue
 		}
+		onMessage(parseNewHeadBlockNumber(message))
 	}
+}
+
+// parseNewHeadBlockNumber 从 eth_subscription newHeads 报文里取出块高，
+// 解析失败时返回 0（表示本次推送不可用）。
+func parseNewHeadBlockNumber(message []byte) uint64 {
+	var envelope struct {
+		Params struct {
+			Result struct {
+				Number string `json:"number"`
+			} `json:"result"`
+		} `json:"params"`
+	}
+	if err := json.Unmarshal(message, &envelope); err != nil {
+		return 0
+	}
+	value := strings.TrimPrefix(strings.TrimSpace(envelope.Params.Result.Number), "0x")
+	if value == "" {
+		return 0
+	}
+	parsed, err := strconv.ParseUint(value, 16, 64)
+	if err != nil {
+		return 0
+	}
+	return parsed
 }
 
 func (c *Client) call(ctx context.Context, method string, params []any, out any) error {
@@ -531,6 +614,19 @@ func parseTopicAddress(topic string) string {
 		clean = clean[len(clean)-40:]
 	}
 	return normalizeHexAddress(clean)
+}
+
+// topicFromAddress 把地址编码成 32 字节的日志 topic，用于 eth_getLogs 过滤。
+func topicFromAddress(address string) string {
+	normalized := normalizeHexAddress(address)
+	if normalized == "" {
+		return ""
+	}
+	raw := strings.TrimPrefix(normalized, "0x")
+	if len(raw) != 40 {
+		return ""
+	}
+	return "0x" + strings.Repeat("0", 24) + raw
 }
 
 func buildERC20BalanceOfData(address string) (string, error) {

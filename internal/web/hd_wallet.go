@@ -226,10 +226,14 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
 	sort := parseDashboardSort(r.URL.Query().Get("sort"))
 	addressQuery := strings.TrimSpace(r.URL.Query().Get("address"))
+	mnemonicTag := strings.TrimSpace(r.URL.Query().Get("mnemonic_tag"))
+	if mnemonicTag == "" {
+		mnemonicTag = defaultTronDashboardMnemonicTag
+	}
 	pageSize := defaultDashboardPageSize
 	offset := (page - 1) * pageSize
 
-	result, err := s.repo.ListDashboardRowsByAddress(r.Context(), offset, pageSize, sort, addressQuery)
+	result, err := s.repo.ListDashboardRowsByAddress(r.Context(), offset, pageSize, sort, addressQuery, mnemonicTag)
 	if err != nil {
 		http.Error(w, "load dashboard failed", http.StatusInternalServerError)
 		log.Printf("load dashboard failed: %v", err)
@@ -282,7 +286,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 	if totalPages > 0 && page > totalPages {
 		page = totalPages
 		offset = (page - 1) * pageSize
-		result, err = s.repo.ListDashboardRowsByAddress(r.Context(), offset, pageSize, sort, addressQuery)
+		result, err = s.repo.ListDashboardRowsByAddress(r.Context(), offset, pageSize, sort, addressQuery, mnemonicTag)
 		if err != nil {
 			http.Error(w, "load dashboard failed", http.StatusInternalServerError)
 			log.Printf("reload dashboard failed: %v", err)
@@ -304,6 +308,12 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	mnemonicTags, err := s.repo.ListWatchAddressMnemonicTags(r.Context())
+	if err != nil {
+		log.Printf("load tron mnemonic tags failed: %v", err)
+		mnemonicTags = nil
+	}
+
 	data := dashboardPageData{
 		GeneratedAt:             formatBeijingTime(time.Now()),
 		Rows:                    viewRows,
@@ -322,6 +332,8 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		ChartActivateValuesJSON: toJSONString(chartValues(activatePoints)),
 		Sort:                    string(sort),
 		AddressQuery:            addressQuery,
+		MnemonicTag:             mnemonicTag,
+		MnemonicTags:            mnemonicTags,
 	}
 	if totalPages > 0 && data.NextPage > totalPages {
 		data.NextPage = totalPages

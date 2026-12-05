@@ -12,7 +12,6 @@ import (
 type Config struct {
 	App           AppConfig           `yaml:"app"`
 	MySQL         MySQLConfig         `yaml:"mysql"`
-	UShieldMySQL  MySQLConfig         `yaml:"ushield_mysql"`
 	QuickNode     QuickNodeConfig     `yaml:"quicknode"`
 	Watcher       WatcherConfig       `yaml:"watcher"`
 	Web           WebConfig           `yaml:"web"`
@@ -23,6 +22,7 @@ type Config struct {
 	Catfee        CatfeeConfig        `yaml:"catfee"`
 	BSC           BSCConfig           `yaml:"bsc"`
 	TronActivator TronActivatorConfig `yaml:"tron_activator"`
+	TronGrid      TronGridConfig      `yaml:"trongrid"`
 }
 
 type AppConfig struct {
@@ -128,6 +128,11 @@ type TronActivatorConfig struct {
 	QueueSize   int      `yaml:"queue_size"`
 }
 
+type TronGridConfig struct {
+	BaseURL string `yaml:"base_url"`
+	APIKey  string `yaml:"api_key"`
+}
+
 func Load(path string) (*Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -231,6 +236,9 @@ func (c *Config) setDefaults() {
 	if c.BSC.BlockPollIntervalSeconds == 0 {
 		c.BSC.BlockPollIntervalSeconds = 3
 	}
+	if strings.TrimSpace(c.TronGrid.BaseURL) == "" {
+		c.TronGrid.BaseURL = "https://api.trongrid.io"
+	}
 }
 
 func (c *Config) ConnMaxLifetime() time.Duration {
@@ -317,4 +325,16 @@ func (c *Config) BSCRefreshMinRequestInterval() time.Duration {
 		value = 10
 	}
 	return time.Duration(value) * time.Millisecond
+}
+
+func (c *Config) TronGridBaseURL() string {
+	value := strings.TrimSpace(c.TronGrid.BaseURL)
+	if value == "" {
+		value = "https://api.trongrid.io"
+	}
+	return value
+}
+
+func (c *Config) TronGridAPIKey() string {
+	return strings.TrimSpace(c.TronGrid.APIKey)
 }

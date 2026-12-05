@@ -48,6 +48,10 @@ type tronAddressActivator interface {
 	GetJobStatus(string) (int, int, int, bool, bool)
 }
 
+type tronEnergyReader interface {
+	GetAvailableEnergy(context.Context, string) (int64, error)
+}
+
 type scheduledRefreshStatusReader interface {
 	ActiveChains() []string
 }
@@ -79,6 +83,7 @@ type Server struct {
 	apiKey                 string
 	energyProviders        map[string]infrastructure.EnergyOrderProvider
 	defaultEnergyProvider  string
+	tronEnergyReader       tronEnergyReader
 	mnemonicStore          *mnemonicStore
 	desktopMode            bool
 	walletMode             bool
@@ -116,6 +121,8 @@ type dashboardPageData struct {
 	ChartActivateValuesJSON string
 	Sort                    string
 	AddressQuery            string
+	MnemonicTag             string
+	MnemonicTags            []string
 }
 
 type apiDocsPageData struct {
@@ -132,16 +139,26 @@ type dashboardRowView struct {
 }
 
 const defaultDashboardPageSize = 20
+
+// Default mnemonic tag presets for the ops dashboards. Each dashboard lists a
+// single chain, so the corresponding jinke tag is used as the default filter
+// instead of showing every address.
+const (
+	defaultTronDashboardMnemonicTag = "m-2f55cd67"
+	defaultBSCDashboardMnemonicTag  = "m-38d9cc31"
+)
+
 const appFaviconSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="tronSightPlay" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ff5951"/>
-      <stop offset="100%" stop-color="#c80f19"/>
+    <linearGradient id="tronSightMark" x1="9.6" y1="6.4" x2="54.4" y2="57.6" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5c8dff"/>
+      <stop offset="1" stop-color="#28e0b2"/>
     </linearGradient>
   </defs>
-  <rect x="6" y="10" width="52" height="44" rx="15" fill="url(#tronSightPlay)"/>
-  <path d="M28 22L46 32L28 42V22Z" fill="#ffffff"/>
-  <circle cx="18" cy="18" r="3.5" fill="#ffd4d0" fill-opacity="0.95"/>
+  <rect width="64" height="64" rx="14" fill="#07111f"/>
+  <rect x="4" y="4" width="56" height="56" rx="12" fill="none" stroke="url(#tronSightMark)" stroke-width="1.8" opacity="0.5"/>
+  <path d="M32 13.6L47.2 22.4V40L32 48.8L16.8 40V22.4Z" fill="none" stroke="url(#tronSightMark)" stroke-width="3.2" stroke-linejoin="round"/>
+  <circle cx="32" cy="31.2" r="4.8" fill="url(#tronSightMark)"/>
 </svg>`
 
 type loginPageData struct {
@@ -215,6 +232,7 @@ type actionPreviewResponse struct {
 	TotalCount      int      `json:"total_count,omitempty"`
 	SuccessCount    int      `json:"success_count,omitempty"`
 	FailedCount     int      `json:"failed_count,omitempty"`
+	SkippedCount    int      `json:"skipped_count,omitempty"`
 	FailedAddresses []string `json:"failed_addresses,omitempty"`
 }
 
@@ -285,6 +303,7 @@ func NewServer(
 	manualRefreshStatus manualRefreshStatusTracker,
 	energyProviders map[string]infrastructure.EnergyOrderProvider,
 	defaultEnergyProvider string,
+	tronEnergyReader tronEnergyReader,
 ) (*Server, error) {
 	tmpl, err := loadTemplates()
 	if err != nil {
@@ -315,6 +334,7 @@ func NewServer(
 		apiKey:                 strings.TrimSpace(cfg.APIKey),
 		energyProviders:        energyProviders,
 		defaultEnergyProvider:  strings.ToLower(strings.TrimSpace(defaultEnergyProvider)),
+		tronEnergyReader:       tronEnergyReader,
 		mnemonicStore:          newMnemonicStore(),
 		bscGasBatchStatus:      make(map[string]bscGasTransferJobStatus),
 	}, nil
@@ -494,9 +514,13 @@ func (s *Server) handleBSCDashboard(w http.ResponseWriter, r *http.Request) {
 	page := parsePositiveBSCPage(r.URL.Query().Get("page"))
 	sort := parseBSCDashboardSort(r.URL.Query().Get("sort"))
 	addressQuery := strings.TrimSpace(r.URL.Query().Get("address"))
+	mnemonicTag := strings.TrimSpace(r.URL.Query().Get("mnemonic_tag"))
+	if mnemonicTag == "" {
+		mnemonicTag = defaultBSCDashboardMnemonicTag
+	}
 	pageSize := 20
 
-	total, err := s.countActiveBSCWatchAddresses(r.Context(), addressQuery)
+	total, err := s.countActiveBSCWatchAddresses(r.Context(), addressQuery, mnemonicTag)
 	if err != nil {
 		http.Error(w, "load bsc total failed", http.StatusInternalServerError)
 		log.Printf("load bsc total failed: %v", err)
@@ -514,11 +538,16 @@ func (s *Server) handleBSCDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 
 	offset := (page - 1) * pageSize
-	records, err := s.listBSCDashboardRecords(r.Context(), pageSize, offset, sort, addressQuery)
+	records, err := s.listBSCDashboardRecords(r.Context(), pageSize, offset, sort, addressQuery, mnemonicTag)
 	if err != nil {
 		http.Error(w, "load bsc dashboard failed", http.StatusInternalServerError)
 		log.Printf("load bsc dashboard failed: %v", err)
 		return
+	}
+	mnemonicTags, err := s.listBSCWatchAddressMnemonicTags(r.Context())
+	if err != nil {
+		log.Printf("load bsc mnemonic tags failed: %v", err)
+		mnemonicTags = nil
 	}
 
 	recordViews := make([]bscDashboardRecordView, 0, len(records))
@@ -562,6 +591,8 @@ func (s *Server) handleBSCDashboard(w http.ResponseWriter, r *http.Request) {
 	data.ChartValuesJSON = toJSONString(chartValues(chartPoints))
 	data.Sort = string(sort)
 	data.AddressQuery = addressQuery
+	data.MnemonicTag = mnemonicTag
+	data.MnemonicTags = mnemonicTags
 	if err := s.templates.ExecuteTemplate(w, "bsc_dashboard.html", data); err != nil {
 		http.Error(w, "render bsc dashboard failed", http.StatusInternalServerError)
 		log.Printf("render bsc dashboard failed: %v", err)
@@ -803,6 +834,156 @@ func (s *Server) handleActionPreview(w http.ResponseWriter, r *http.Request) {
 			Address:    firstAddress(addresses),
 			Addresses:  addresses,
 			TotalCount: len(addresses),
+		})
+		return
+	}
+
+	if action == "批量发能" {
+		if s.desktopMode {
+			s.writeJSON(w, http.StatusBadRequest, actionPreviewResponse{
+				Success:   false,
+				Message:   "桌面模式下不支持手动发能操作",
+				Action:    action,
+				Addresses: addresses,
+			})
+			return
+		}
+		providerName, provider := s.resolveEnergyProvider(r.Context())
+		if provider == nil || !provider.IsConfigured() {
+			s.writeJSON(w, http.StatusBadRequest, actionPreviewResponse{
+				Success:   false,
+				Message:   "未配置发能通道",
+				Action:    action,
+				Addresses: addresses,
+			})
+			return
+		}
+		if s.tronEnergyReader == nil {
+			s.writeJSON(w, http.StatusBadRequest, actionPreviewResponse{
+				Success:   false,
+				Message:   "未配置能量查询通道",
+				Action:    action,
+				Addresses: addresses,
+			})
+			return
+		}
+
+		successCount := 0
+		skippedCount := 0
+		failedAddresses := make([]string, 0)
+		for _, address := range addresses {
+			// Below 65000 available energy top up one unit; 65000 and above is
+			// skipped.
+			energyAmount := 65000
+			skip := false
+			hexAddress, convertErr := tron.Base58ToHex(address)
+			if convertErr != nil {
+				log.Printf("batch energy: convert address failed, fallback to one unit: address=%s err=%v", address, convertErr)
+			} else {
+				queryCtx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+				availableEnergy, energyErr := s.tronEnergyReader.GetAvailableEnergy(queryCtx, hexAddress)
+				cancel()
+				switch {
+				case energyErr != nil:
+					log.Printf("batch energy: query available energy failed, fallback to one unit: address=%s err=%v", address, energyErr)
+				case availableEnergy >= 65000:
+					skip = true
+					log.Printf("batch energy skipped: address=%s available_energy=%d", address, availableEnergy)
+				}
+			}
+			if skip {
+				skippedCount++
+				continue
+			}
+
+			// Space out each delegation by 1 second as requested.
+			if successCount+len(failedAddresses) > 0 {
+				select {
+				case <-time.After(time.Second):
+				case <-r.Context().Done():
+				}
+			}
+
+			respBody, orderErr := provider.OrderEnergy(address, energyAmount)
+			if orderErr != nil {
+				if s.repo != nil {
+					_ = s.repo.InsertEnergyActionLog(r.Context(), repository.EnergyActionLog{
+						ActionName:    action,
+						AddressBase58: address,
+						Provider:      providerName,
+						EnergyAmount:  energyAmount,
+						ActionScore:   energyAmount / 65000,
+						Status:        "FAILED",
+						ResponseBody:  respBody,
+						ErrorMessage:  orderErr.Error(),
+					})
+				}
+				log.Printf("batch energy failed: provider=%s address=%s energy_amount=%d err=%v body=%s",
+					providerName, address, energyAmount, orderErr, respBody)
+				failedAddresses = append(failedAddresses, address)
+				continue
+			}
+
+			successCount++
+			if s.repo != nil {
+				if err := s.repo.InsertEnergyActionLog(r.Context(), repository.EnergyActionLog{
+					ActionName:    action,
+					AddressBase58: address,
+					Provider:      providerName,
+					EnergyAmount:  energyAmount,
+					ActionScore:   energyAmount / 65000,
+					Status:        "SUCCESS",
+					ResponseBody:  respBody,
+				}); err != nil {
+					log.Printf("insert batch energy action log failed: address=%s err=%v", address, err)
+				}
+			}
+			log.Printf("batch energy success: provider=%s address=%s energy_amount=%d resp=%s",
+				providerName, address, energyAmount, respBody)
+		}
+
+		failedCount := len(failedAddresses)
+		if successCount == 0 && failedCount == 0 {
+			s.writeJSON(w, http.StatusOK, actionPreviewResponse{
+				Success:      true,
+				Message:      fmt.Sprintf("批量发能：%d 个地址能量已充足，全部跳过", skippedCount),
+				Action:       action,
+				Addresses:    addresses,
+				TotalCount:   len(addresses),
+				SkippedCount: skippedCount,
+			})
+			return
+		}
+		if successCount == 0 {
+			s.writeJSON(w, http.StatusInternalServerError, actionPreviewResponse{
+				Success:         false,
+				Message:         "批量发能失败",
+				Action:          action,
+				Addresses:       addresses,
+				TotalCount:      len(addresses),
+				SuccessCount:    successCount,
+				FailedCount:     failedCount,
+				SkippedCount:    skippedCount,
+				FailedAddresses: failedAddresses,
+			})
+			return
+		}
+
+		message := fmt.Sprintf("批量发能：成功 %d / %d", successCount, len(addresses))
+		if skippedCount > 0 {
+			message = fmt.Sprintf("批量发能：成功 %d / %d，跳过 %d", successCount, len(addresses), skippedCount)
+		}
+		s.writeJSON(w, http.StatusOK, actionPreviewResponse{
+			Success:         true,
+			Message:         message,
+			Action:          action,
+			Address:         firstAddress(addresses),
+			Addresses:       addresses,
+			TotalCount:      len(addresses),
+			SuccessCount:    successCount,
+			FailedCount:     failedCount,
+			SkippedCount:    skippedCount,
+			FailedAddresses: failedAddresses,
 		})
 		return
 	}

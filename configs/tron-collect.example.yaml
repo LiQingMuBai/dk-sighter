@@ -1,0 +1,64 @@
+# 场景B：所有参数写 yaml，自动走 TRON 归集（USDT + TRX）
+# 使用步骤：
+#   1. 复制为 configs/tron-collect.yaml，填好 mnemonic / destination / rpc_url
+#   2. 先跑「仅显示余额」模式：
+#        sweep_enabled: false（或 preview_only: true，两者等价；都写且冲突时会报错）
+#        go run ./cmd/tron-collect -config configs/tron-collect.yaml
+#   3. 确认候选钱包和金额都正确后，真正归集（两种方式二选一）：
+#        a) 修改下面 sweep_enabled: true
+#        b) 命令行追加 -sweep / -execute 覆盖
+#           go run ./cmd/tron-collect -config configs/tron-collect.yaml -sweep
+
+# ---- ⚠️  最重要的开关：false = 只显示余额（安全，不发交易），true = 真正归集（会广播交易扣币）----
+sweep_enabled: false
+# 兼容参数，和上面含义完全相反（true = 仅显示余额）；两者写一个就行，都写且冲突会报错
+
+# ======== 必填项 ========
+
+# 你的助记词（12 或 24 个单词）
+# ⚠️ 推荐用单行双引号包裹写法，避免 YAML 多行 | 缩进没做好导致空值
+mnemonic: "word1 word2 word3 word4 word5 word6 word7 word8 word9 word10 word11 word12"
+
+# 归集目标地址（所有钱最终打到这个钱包），必须是 TRON base58 格式（T 开头）
+destination: "TGQPBQUNWRxL8x3DR4hL2UcangopxXkvrM"
+
+# TRON 节点 RPC HTTP URL（主网用官方 trongrid 即可，或者你自己的节点）
+rpc_url: "https://api.trongrid.io"
+
+# ======== 可选项（默认值已调好，按需改）========
+
+# USDT 合约地址（主网默认就是下面这个，一般不用改）
+usdt_contract: "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
+
+# 要扫描的 BIP44 派生索引范围：m/44'/195'/0'/0/<start> ~ m/44'/195'/0'/0/<end>（含两端）
+# 默认 0~5000，扫 5001 个钱包；如果你的钱包更多，把 end 调大即可
+start_index: 0
+end_index: 5000
+
+# 归集阈值（余额 <= 这个数就不扫，防止手续费都不够）
+# 单位均为对应代币本位：USDT 是美元，TRX 是 TRX 个数
+# ⚠️ USDT 归集有代码兜底：即使把下面设成 0.5，程序实际也按 >=1 执行
+usdt_threshold: "1"
+# ⚠️ TRX 归集策略：只要余额 > 0 就尝试归集；自动扣除 fee 后，剩下的全部发送
+#    所以 trx_threshold 实际不生效（仅用于 sweep_token=trx-only 时的保守筛选）
+trx_threshold: "0"
+
+# ⚠️ TRX 归集采用「全归集策略」：trx_reserve_sun 这个字段已不再生效，只是做兼容保留
+# 现在的逻辑：只要 TRX > 0 就归集，扣除实际 fee 成本后剩余全部发送
+#   - 如果 sweep_token=both 且该地址还有 USDT 要扫，会先预留 USDT 转账最坏 fee（默认 30 TRX = fee_limit 上限）
+#   - 再扣本笔 TRX 转账的保守 fee（默认 1 TRX，足够 cover 任何 burn 情况）
+#   - 扣完后还有余额的话，全部发给目标地址；否则跳过
+trx_reserve_sun: 0
+
+# 归集哪种代币
+#   usdt  —— 只归 USDT
+#   trx   —— 只归 TRX
+#   both  —— USDT + TRX 都归（默认）
+sweep_token: "both"
+
+# 预览模式：true=只扫描+打印候选，不发任何交易；false=真正发交易广播
+# 强烈建议先跑 true 预览无误后，再改成 false 或 CLI 加 -execute
+preview_only: true
+
+# RPC 请求间最小间隔毫秒（默认 10ms 防止 RPC 429 限流，压测够的话可以调到 0）
+min_request_interval_ms: 10

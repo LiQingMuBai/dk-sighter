@@ -23,11 +23,10 @@ import (
 )
 
 const (
-	tronTokenPrecision      = int32(6)
-	bscTokenPrecision       = int32(18)
-	defaultTronFeeLimitSun  = int64(30_000_000)
-	requiredTronSweepEnergy = int64(65_000)
-	manualTronSweepEnergy   = int64(10_000)
+	tronTokenPrecision     = int32(6)
+	bscTokenPrecision      = int32(18)
+	defaultTronFeeLimitSun = int64(30_000_000)
+	tronEnergyUnit         = int64(65_000)
 )
 
 var (
@@ -259,23 +258,23 @@ func (s *Service) collectTronUSDT(cfg ConfigFile, file *ChainFile, threshold dec
 	if err != nil {
 		return "", "", fmt.Errorf("读取 tron 地址能量失败: %w", err)
 	}
-	energyThreshold := requiredTronSweepEnergy
-	if manualSweep {
-		energyThreshold = manualTronSweepEnergy
-	}
-	energyStatusMessage := "地址能量充足，跳过发能"
-	if availableEnergy < energyThreshold {
+	// Match the web batch-energy rule: below one unit (65000) top up one unit
+	// (65000); at or above one unit is skipped.
+	if availableEnergy >= tronEnergyUnit {
+		energyStatusMessage := "地址能量充足，跳过发能"
+		s.setProgress("sweep", "tron", progressCurrent, fmt.Sprintf("TRON 地址 %s %s", candidate.Address, energyStatusMessage))
+	} else {
 		providerName, provider := s.resolveEnergyProvider()
 		if provider == nil || !provider.IsConfigured() {
 			return "", "", fmt.Errorf("未配置发能通道")
 		}
-		respBody, err := provider.OrderEnergy(wallet.Address, int(requiredTronSweepEnergy))
+		respBody, err := provider.OrderEnergy(wallet.Address, int(tronEnergyUnit))
 		if s.repo != nil {
 			logItem := repository.EnergyActionLog{
 				ActionName:    "发能一次",
 				AddressBase58: wallet.Address,
 				Provider:      providerName,
-				EnergyAmount:  int(requiredTronSweepEnergy),
+				EnergyAmount:  int(tronEnergyUnit),
 				ActionScore:   1,
 				Status:        "SUCCESS",
 				ResponseBody:  respBody,
@@ -292,7 +291,7 @@ func (s *Service) collectTronUSDT(cfg ConfigFile, file *ChainFile, threshold dec
 		if err != nil {
 			return "", "", fmt.Errorf("发能一次失败(provider=%s): %w", providerName, err)
 		}
-		energyStatusMessage = "地址能量不足，已自动发能一次"
+		energyStatusMessage := "地址能量不足，已自动发能一次"
 		statusNotes = append(statusNotes, energyStatusMessage)
 		s.setProgress("sweep", "tron", progressCurrent, fmt.Sprintf("TRON 地址 %s %s", candidate.Address, energyStatusMessage))
 		if err := s.waitForBalanceThrottle(ctx); err != nil {
@@ -305,8 +304,6 @@ func (s *Service) collectTronUSDT(cfg ConfigFile, file *ChainFile, threshold dec
 			return "", "", ctx.Err()
 		case <-energyTimer.C:
 		}
-	} else {
-		s.setProgress("sweep", "tron", progressCurrent, fmt.Sprintf("TRON 地址 %s %s", candidate.Address, energyStatusMessage))
 	}
 
 	amountUnits, err := decimalToTokenUnits(usdtBalance, tronTokenPrecision)

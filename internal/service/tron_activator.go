@@ -149,6 +149,18 @@ func (a *TronAddressActivator) SignerIndexByRecordID(recordID int64) (int, error
 	return a.signerIndexByRecordID(recordID), nil
 }
 
+// SignerAddresses returns the base58 addresses of all configured dispatcher signers.
+func (a *TronAddressActivator) SignerAddresses() []string {
+	if a == nil {
+		return nil
+	}
+	result := make([]string, 0, len(a.signers))
+	for _, signer := range a.signers {
+		result = append(result, signer.fromBase58)
+	}
+	return result
+}
+
 func (a *TronAddressActivator) EnqueueBatch(addresses []string) (string, int, error) {
 	if a == nil || a.tronClient == nil || len(a.signers) == 0 {
 		return "", 0, fmt.Errorf("tron activator not configured")

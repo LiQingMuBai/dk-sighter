@@ -22,7 +22,6 @@ import (
 	"tron_watcher/internal/repository"
 	"tron_watcher/internal/service"
 	"tron_watcher/internal/tron"
-	"tron_watcher/internal/ushield_trace"
 	"tron_watcher/internal/web"
 )
 
@@ -43,7 +42,6 @@ type App struct {
 	bscScanner              *service.BSCScanner
 	scheduledBSCScanner     *service.BSCScanner
 	bscEnabled              bool
-	ushieldTrace            *ushield_trace.Service
 	webServer               *web.Server
 	wallets                 *hdwallet.Service
 	activator               *service.TronAddressActivator
@@ -62,6 +60,7 @@ func New(cfgPath string) (*App, error) {
 	}
 
 	tronClient := tron.NewClient(cfg.QuickNode.HTTPURL, cfg.QuickNode.WSSURL, cfg.QuickNode.USDT, cfg.QuickNodeMinRequestInterval())
+	tronClient.ConfigureTronGrid(cfg.TronGridBaseURL(), cfg.TronGridAPIKey())
 	bscEnabled := isBSCEnabled(cfg.BSC.RPCHTTPURL)
 	var bscClient *bsc.Client
 	if bscEnabled {
@@ -101,15 +100,6 @@ func New(cfgPath string) (*App, error) {
 			bscScanner.SetDisableUSDTRepair(true)
 		}
 
-		ushieldTraceSvc, err := ushield_trace.NewService(cfg.UShieldMySQL, "bsc")
-		if err != nil {
-			return nil, err
-		}
-		if bscScanner != nil {
-			bscScanner.SetUShieldTrace(ushieldTraceSvc)
-			bscScanner.SetTelegramDirectSender(tgNotifier)
-		}
-
 		energyProviders := buildEnergyProviders(cfg)
 		activator, err := service.NewTronAddressActivator(tronClient, repo, cfg.TronActivator)
 		if err != nil {
@@ -124,22 +114,21 @@ func New(cfgPath string) (*App, error) {
 			return nil, err
 		}
 		return &App{
-			cfg:            cfg,
-			db:             db,
-			cache:          cache,
-			scanner:        scanner,
-			balances:       balanceService,
-			notifier:       notifier,
+			cfg:              cfg,
+			db:               db,
+			cache:            cache,
+			scanner:          scanner,
+			balances:         balanceService,
+			notifier:         notifier,
 			telegramNotifier: tgNotifier,
-			tronClient:     tronClient,
-			bscClient:      bscClient,
-			bscCache:       bscCache,
-			bscScanner:     bscScanner,
-			bscEnabled:     bscEnabled,
-			ushieldTrace:   ushieldTraceSvc,
-			webServer:      webServer,
-			wallets:        walletService,
-			activator:      activator,
+			tronClient:       tronClient,
+			bscClient:        bscClient,
+			bscCache:         bscCache,
+			bscScanner:       bscScanner,
+			bscEnabled:       bscEnabled,
+			webServer:        webServer,
+			wallets:          walletService,
+			activator:        activator,
 		}, nil
 	}
 
@@ -162,6 +151,7 @@ func New(cfgPath string) (*App, error) {
 	scheduledRefreshTracker := service.NewScheduledRefreshStateTracker()
 	manualRefreshTracker := service.NewScheduledRefreshStateTracker()
 	refreshTronClient := tron.NewClient(cfg.QuickNodeRefreshHTTPURL(), cfg.QuickNodeRefreshWSSURL(), cfg.QuickNode.USDT, cfg.QuickNodeRefreshMinRequestInterval())
+	refreshTronClient.ConfigureTronGrid(cfg.TronGridBaseURL(), cfg.TronGridAPIKey())
 	refreshBalanceService := service.NewBalanceService(refreshTronClient, repo, cache)
 	tgNotifier := service.NewTelegramNotifier(cfg.Telegram)
 	notifier := service.NewMultiTransferNotifier(
@@ -185,19 +175,6 @@ func New(cfgPath string) (*App, error) {
 		refreshBSCScanner = service.NewBSCScanner(refreshBSCClient, repo, bscCache, notifier, cfg.BSC.StartBlock, cfg.BSC.Confirmations)
 	}
 
-	ushieldTraceSvc, err := ushield_trace.NewService(cfg.UShieldMySQL, "bsc")
-	if err != nil {
-		return nil, err
-	}
-	if bscScanner != nil {
-		bscScanner.SetUShieldTrace(ushieldTraceSvc)
-		bscScanner.SetTelegramDirectSender(tgNotifier)
-	}
-	if refreshBSCScanner != nil {
-		refreshBSCScanner.SetUShieldTrace(ushieldTraceSvc)
-		refreshBSCScanner.SetTelegramDirectSender(tgNotifier)
-	}
-
 	energyProviders := buildEnergyProviders(cfg)
 	activator, err := service.NewTronAddressActivator(tronClient, repo, cfg.TronActivator)
 	if err != nil {
@@ -218,6 +195,7 @@ func New(cfgPath string) (*App, error) {
 		manualRefreshTracker,
 		energyProviders,
 		cfg.Energy.Provider,
+		refreshTronClient,
 	)
 	if err != nil {
 		return nil, err
@@ -240,7 +218,6 @@ func New(cfgPath string) (*App, error) {
 		bscScanner:              bscScanner,
 		scheduledBSCScanner:     refreshBSCScanner,
 		bscEnabled:              bscEnabled,
-		ushieldTrace:            ushieldTraceSvc,
 		webServer:               webServer,
 		activator:               activator,
 	}, nil
@@ -249,9 +226,6 @@ func New(cfgPath string) (*App, error) {
 func (a *App) Run(ctx context.Context) error {
 	if a.db != nil {
 		defer a.db.Close()
-	}
-	if a.ushieldTrace != nil {
-		defer a.ushieldTrace.Close()
 	}
 
 	group, groupCtx := errgroup.WithContext(ctx)
@@ -312,8 +286,8 @@ func (a *App) Run(ctx context.Context) error {
 			}))
 
 			group.Go(a.safeGo("bsc-new-heads-subscriber", func() error {
-				err := a.bscClient.SubscribeNewHeads(groupCtx, func() {
-					a.bscScanner.Trigger()
+				err := a.bscClient.SubscribeNewHeads(groupCtx, func(blockNumber uint64) {
+					a.bscScanner.TriggerWithHead(blockNumber)
 				})
 				if err != nil && !errors.Is(err, context.Canceled) {
 					log.Printf("bsc websocket listener stopped, fallback to polling only: %v", err)
@@ -364,16 +338,6 @@ func (a *App) Run(ctx context.Context) error {
 	if a.notifier != nil {
 		group.Go(a.safeGo("telegram-notifier", func() error {
 			err := a.notifier.Run(groupCtx)
-			if err != nil && !errors.Is(err, context.Canceled) {
-				return err
-			}
-			return nil
-		}))
-	}
-
-	if a.ushieldTrace != nil {
-		group.Go(a.safeGo("ushield-trace", func() error {
-			err := a.ushieldTrace.Run(groupCtx)
 			if err != nil && !errors.Is(err, context.Canceled) {
 				return err
 			}

@@ -16,22 +16,24 @@ import (
 	"tron_watcher/internal/repository"
 )
 
-type ushieldTraceService interface {
-	Enabled() bool
-	FindChatID(address string) (string, bool)
-	FindChatIDs(address string) ([]string, bool)
-	FindChatIDsDirect(addresses []string) (map[string][]string, error)
-}
-
-type telegramDirectSender interface {
-	SendToChatID(ctx context.Context, chatID string, text string, buttons ...[][]telegramInlineButton)
-}
-
 const bscSyncKey = "bsc_scanner"
 const bscBalanceWorkers = 10
 const bscProgressLogInterval int64 = 10
 const bscUSDTLogBatchBlocks uint64 = 20
 const bscImmediateBalanceRefreshTimeout = 12 * time.Second
+
+// bscHeadFreshWindow 是 websocket newHeads 推送块高的有效期：
+// 在此窗口内扫描循环直接复用推送值（省掉一次 eth_blockNumber），
+// 超窗（推送中断/静默）则回退到 HTTP 查询。
+const bscHeadFreshWindow = 15 * time.Second
+
+// bscTodayUSDTRepairChunkBlocks 是「当天回补」单次 eth_getLogs 覆盖的块区间。
+// 由于按 topic2 过滤到单地址，返回集很小；但 QuickNode 把 eth_getLogs 限制在
+// 10000 块区间内，因此取该上限以减少请求数。
+const bscTodayUSDTRepairChunkBlocks uint64 = 10000
+
+// bscTodayUSDTRepairTimeout 是单地址当天回补的整体超时。
+const bscTodayUSDTRepairTimeout = 3 * time.Minute
 
 type maxScanBlockResolver func(context.Context, int64) (int64, bool, error)
 
@@ -60,17 +62,32 @@ type BSCScanner struct {
 	disableUSDTRepair          bool
 	fastCatchUpThreshold       int64
 	fastCatchUpActive          bool
-	disableBookkeeping         bool
 
-	ushieldTrace               ushieldTraceService
-	telegramSender             telegramDirectSender
+	// disableOutboundBookkeeping 关闭支出（transfer out）落库；入账落库不受影响。
+	disableOutboundBookkeeping bool
+	// inboundRecordMinAmount 是入账记录的最小金额，>0 时小于该值的入账不落库（0 表示不限制）。
+	inboundRecordMinAmount decimal.Decimal
+
+	headMu     sync.Mutex
+	headNumber uint64
+	headAt     time.Time
 
 	triggerCh chan struct{}
 	runMu     sync.Mutex
 
+	// usdtLogTransfers/usdtLogFrom/usdtLogTo 是跨多轮 scan 复用的 eth_getLogs 批量缓存，
+	// 仅由 runMu 保护的 scan 内部访问（见 scan 的循环）。
+	usdtLogTransfers map[uint64][]bsc.ERC20Transfer
+	usdtLogFrom      uint64
+	usdtLogTo        uint64
+
 	immediateMu         sync.Mutex
 	immediatePending    map[string]bscImmediateBalanceRequest
 	immediateRefreshing map[string]struct{}
+
+	// todayRepairRunning 是「当天回补」的单地址在途去重表，避免同一地址并发重复扫当天。
+	todayRepairMu      sync.Mutex
+	todayRepairRunning map[string]struct{}
 }
 
 func NewBSCScanner(client *bsc.Client, repo *repository.DB, cache *BSCAddressCache, notifier TransferNotifier, startBlock int64, confirmations int) *BSCScanner {
@@ -99,6 +116,8 @@ func NewBSCScannerWithSyncKey(client *bsc.Client, repo *repository.DB, cache *BS
 		triggerCh:           make(chan struct{}, 1),
 		immediatePending:    make(map[string]bscImmediateBalanceRequest),
 		immediateRefreshing: make(map[string]struct{}),
+
+		todayRepairRunning: make(map[string]struct{}),
 	}
 }
 
@@ -154,25 +173,20 @@ func (s *BSCScanner) SetFastCatchUpThreshold(threshold int64) {
 	s.fastCatchUpThreshold = threshold
 }
 
-func (s *BSCScanner) SetDisableBookkeeping(disable bool) {
+// SetDisableOutboundBookkeeping 关闭支出（transfer out）记录落库，入账不受影响。
+func (s *BSCScanner) SetDisableOutboundBookkeeping(disable bool) {
 	if s == nil {
 		return
 	}
-	s.disableBookkeeping = disable
+	s.disableOutboundBookkeeping = disable
 }
 
-func (s *BSCScanner) SetUShieldTrace(trace ushieldTraceService) {
+// SetInboundRecordMinAmount 设置入账记录的最小金额；>0 时仅落库金额 >= min 的入账。
+func (s *BSCScanner) SetInboundRecordMinAmount(min decimal.Decimal) {
 	if s == nil {
 		return
 	}
-	s.ushieldTrace = trace
-}
-
-func (s *BSCScanner) SetTelegramDirectSender(sender telegramDirectSender) {
-	if s == nil {
-		return
-	}
-	s.telegramSender = sender
+	s.inboundRecordMinAmount = min
 }
 
 func (s *BSCScanner) RefreshAllBalances(ctx context.Context) {
@@ -195,6 +209,8 @@ func (s *BSCScanner) RefreshAddresses(ctx context.Context, addresses []string) {
 		normalized = append(normalized, address)
 	}
 	s.refreshBalances(ctx, normalized, true)
+	// 「更新余额」除刷新余额外，还要把当天缺失的 USDT 入账记录补上。
+	s.syncTodayInboundUSDT(normalized)
 }
 
 func (s *BSCScanner) RefreshAllBalancesThrottled(ctx context.Context, perCallDelay time.Duration) {
@@ -257,6 +273,42 @@ func (s *BSCScanner) Trigger() {
 	case s.triggerCh <- struct{}{}:
 	default:
 	}
+}
+
+// TriggerWithHead 由 BSC websocket newHeads 订阅调用：记下推送的块高后再唤醒扫描循环。
+// blockNumber 为 0 表示本次推送无法解析，仅做唤醒（扫描时回退到 HTTP 查询块高）。
+func (s *BSCScanner) TriggerWithHead(blockNumber uint64) {
+	if s == nil {
+		return
+	}
+	if blockNumber > 0 {
+		s.headMu.Lock()
+		if blockNumber > s.headNumber {
+			s.headNumber = blockNumber
+			s.headAt = time.Now()
+		}
+		s.headMu.Unlock()
+	}
+	s.Trigger()
+}
+
+// latestHead 优先返回 websocket 推送且仍在有效期内的块高，避免每个块都发一次
+// eth_blockNumber；推送缺失或过期时回退到 HTTP 查询。
+func (s *BSCScanner) latestHead(ctx context.Context) (uint64, error) {
+	s.headMu.Lock()
+	head := s.headNumber
+	at := s.headAt
+	s.headMu.Unlock()
+
+	if head > 0 && !at.IsZero() && time.Since(at) <= bscHeadFreshWindow {
+		return head, nil
+	}
+	return s.client.BlockNumber(ctx)
+}
+
+// usdtLogCacheCovers 判断跨轮复用的 eth_getLogs 批量缓存是否覆盖目标块。
+func (s *BSCScanner) usdtLogCacheCovers(blockNum uint64) bool {
+	return s.usdtLogTransfers != nil && blockNum >= s.usdtLogFrom && blockNum <= s.usdtLogTo
 }
 
 func (s *BSCScanner) Run(ctx context.Context, interval time.Duration) error {
@@ -339,7 +391,7 @@ func (s *BSCScanner) scan(ctx context.Context) error {
 		return nil
 	}
 
-	latest, err := s.client.BlockNumber(ctx)
+	latest, err := s.latestHead(ctx)
 	if err != nil {
 		return err
 	}
@@ -351,9 +403,18 @@ func (s *BSCScanner) scan(ctx context.Context) error {
 		latestInt = latestInt - int64(s.confirmations)
 	}
 
-	scanTarget := latestInt
+	// 跟随链头时预留一个批次窗口的落后量：这样每轮扫描的 eth_getLogs 都能取满一个
+	// bscUSDTLogBatchBlocks 块窗口，并被后续多轮 scan 复用，把 getLogs 从「每块一次」
+	// 降到「每 batch 块一次」。该落后量是固定偏移（不随轮次累积），scan_lag 仍等于
+	// 单轮推进的块数；批次窗口仍以真实链头 latestInt 封顶（见下方 batchTo）。
+	headTarget := latestInt - int64(bscUSDTLogBatchBlocks-1)
+	if headTarget < 0 {
+		headTarget = 0
+	}
+
+	scanTarget := headTarget
 	if s.maxScanBlock != nil {
-		resolvedTarget, ok, err := s.maxScanBlock(ctx, latestInt)
+		resolvedTarget, ok, err := s.maxScanBlock(ctx, headTarget)
 		if err != nil {
 			return err
 		}
@@ -408,9 +469,6 @@ func (s *BSCScanner) scan(ctx context.Context) error {
 	progressBaseBlock := lastBlock
 	deferBalanceRefresh := s.deferBalanceRefreshInCatch && scanTarget > lastBlock
 	deferredRefresh := make(map[string]struct{})
-	cachedUSDTTransfers := make(map[uint64][]bsc.ERC20Transfer)
-	var cachedFromBlock uint64
-	var cachedToBlock uint64
 	if deferBalanceRefresh {
 		s.logger.Printf("scanner deferred balance refresh enabled: from=%d to=%d", lastBlock+1, scanTarget)
 	}
@@ -441,8 +499,10 @@ func (s *BSCScanner) scan(ctx context.Context) error {
 		}
 
 		blockNum := currentBlock + 1
-		if cachedUSDTTransfers == nil || uint64(blockNum) < cachedFromBlock || uint64(blockNum) > cachedToBlock {
-			batchTo := uint64(scanTarget)
+		if !s.usdtLogCacheCovers(uint64(blockNum)) {
+			// 批量窗口按链上头高封顶（而不是本轮 scanTarget），这样单块推进的
+			// backup 扫链也能复用同一批日志，把 eth_getLogs 降到每 20 块一次。
+			batchTo := uint64(latestInt)
 			if uint64(blockNum)+bscUSDTLogBatchBlocks-1 < batchTo {
 				batchTo = uint64(blockNum) + bscUSDTLogBatchBlocks - 1
 			}
@@ -450,11 +510,12 @@ func (s *BSCScanner) scan(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			cachedUSDTTransfers = groupBSCTransfersByBlock(batchTransfers)
-			cachedFromBlock = uint64(blockNum)
-			cachedToBlock = batchTo
+			s.usdtLogTransfers = groupBSCTransfersByBlock(batchTransfers)
+			s.usdtLogFrom = uint64(blockNum)
+			s.usdtLogTo = batchTo
+			s.logger.Printf("scanner usdt log batch fetched: from=%d to=%d transfers=%d", s.usdtLogFrom, s.usdtLogTo, len(batchTransfers))
 		}
-		hitAddresses, err := s.scanBlock(ctx, uint64(blockNum), cachedUSDTTransfers[uint64(blockNum)], !deferBalanceRefresh)
+		hitAddresses, err := s.scanBlock(ctx, uint64(blockNum), s.usdtLogTransfers[uint64(blockNum)], !deferBalanceRefresh)
 		if err != nil {
 			return err
 		}
@@ -503,73 +564,7 @@ func (s *BSCScanner) recordSkippedGap(ctx context.Context, fromBlock, toBlock in
 }
 
 func (s *BSCScanner) scanBlock(ctx context.Context, blockNum uint64, usdtTransfers []bsc.ERC20Transfer, refreshBalances bool) ([]string, error) {
-	block, err := s.client.GetBlockByNumber(ctx, blockNum)
-	if err != nil {
-		return nil, err
-	}
-
 	hit := make(map[string]struct{})
-
-	for _, tx := range block.Transactions {
-		if tx.Value == nil || tx.Value.Sign() == 0 {
-			continue
-		}
-		from := strings.ToLower(strings.TrimSpace(tx.From))
-		to := strings.ToLower(strings.TrimSpace(tx.To))
-		hitFrom := from != "" && s.cache.Has(from)
-		hitTo := to != "" && s.cache.Has(to)
-
-		bnbAmount := decimal.NewFromBigInt(tx.Value, 0).Div(decimal.NewFromInt(1_000_000_000_000_000_000))
-		go s.notifyUShieldAddressIfMatched(
-			tx.From,
-			tx.To,
-			"BNB",
-			bnbAmount,
-			tx.Hash,
-			int64(blockNum),
-			block.Timestamp,
-			0,
-		)
-
-		if !hitFrom && !hitTo {
-			continue
-		}
-
-		amount := bnbAmount
-		baseRecord := repository.TransferRecord{
-			TxHash:          tx.Hash,
-			BlockNumber:     int64(blockNum),
-			BlockTime:       int64(block.Timestamp) * 1000,
-			AssetCode:       "BNB",
-			ContractAddress: sql.NullString{},
-			FromAddress:     from,
-			ToAddress:       to,
-			Amount:          amount,
-			LogIndex:        0,
-			Status:          "CONFIRMED",
-		}
-		if hitFrom {
-			record := baseRecord
-			record.WatchAddress = from
-			if s.insertTransferOut(ctx, record) {
-				s.triggerImmediateBalanceRefresh(from, blockNum, "BNB", "OUT", tx.Hash)
-			}
-		}
-		if hitTo {
-			record := baseRecord
-			record.WatchAddress = to
-			if s.insertTransferIn(ctx, record) {
-				s.triggerImmediateBalanceRefresh(to, blockNum, "BNB", "IN", tx.Hash)
-			}
-		}
-
-		if hitFrom {
-			hit[from] = struct{}{}
-		}
-		if hitTo {
-			hit[to] = struct{}{}
-		}
-	}
 
 	usdtContract := s.client.USDTContract()
 	for _, transfer := range usdtTransfers {
@@ -579,16 +574,6 @@ func (s *BSCScanner) scanBlock(ctx context.Context, blockNum uint64, usdtTransfe
 		hitTo := to != "" && s.cache.Has(to)
 
 		usdtAmount := decimal.NewFromBigInt(transfer.Value, 0).Div(decimal.NewFromInt(1_000_000_000_000_000_000))
-		go s.notifyUShieldAddressIfMatched(
-			transfer.From,
-			transfer.To,
-			"USDT",
-			usdtAmount,
-			transfer.TxHash,
-			int64(blockNum),
-			block.Timestamp,
-			int(transfer.LogIndex),
-		)
 
 		if !hitFrom && !hitTo {
 			continue
@@ -598,7 +583,7 @@ func (s *BSCScanner) scanBlock(ctx context.Context, blockNum uint64, usdtTransfe
 		baseRecord := repository.TransferRecord{
 			TxHash:      transfer.TxHash,
 			BlockNumber: int64(blockNum),
-			BlockTime:   int64(block.Timestamp) * 1000,
+			BlockTime:   s.resolveBlockTimestamp(blockNum),
 			AssetCode:   "USDT",
 			ContractAddress: sql.NullString{
 				String: usdtContract,
@@ -708,7 +693,7 @@ func (s *BSCScanner) takeImmediateBalanceRefresh(address string) (bscImmediateBa
 }
 
 func (s *BSCScanner) insertTransferIn(ctx context.Context, record repository.TransferRecord) bool {
-	if s.disableBookkeeping {
+	if s.inboundRecordMinAmount.Sign() > 0 && record.Amount.LessThan(s.inboundRecordMinAmount) {
 		return false
 	}
 	if s.insertIfAbsent {
@@ -737,7 +722,7 @@ func (s *BSCScanner) insertTransferIn(ctx context.Context, record repository.Tra
 }
 
 func (s *BSCScanner) insertTransferOut(ctx context.Context, record repository.TransferRecord) bool {
-	if s.disableBookkeeping {
+	if s.disableOutboundBookkeeping {
 		return false
 	}
 	if s.insertIfAbsent {
@@ -765,174 +750,22 @@ func (s *BSCScanner) insertTransferOut(ctx context.Context, record repository.Tr
 	return true
 }
 
-func (s *BSCScanner) notifyUShieldAddressIfMatched(
-	fromAddress string,
-	toAddress string,
-	assetCode string,
-	amount decimal.Decimal,
-	txHash string,
-	blockNumber int64,
-	blockTimestamp uint64,
-	logIndex int,
-) {
-	if s.ushieldTrace == nil || !s.ushieldTrace.Enabled() || s.telegramSender == nil {
-		return
+// resolveBlockTimestamp 取块头时间戳（毫秒）。用于命中地址转账记录的 BlockTime，
+// 失败时回退到当前时间。
+func (s *BSCScanner) resolveBlockTimestamp(blockNumber uint64) int64 {
+	if s == nil || s.client == nil || blockNumber == 0 {
+		return time.Now().UnixMilli()
 	}
-	asset := strings.ToUpper(strings.TrimSpace(assetCode))
-	if asset == "" {
-		asset = "USDT"
-	}
-	var minAmount decimal.Decimal
-	switch asset {
-	case "BNB":
-		minAmount = decimal.NewFromFloat(0.001)
-	default:
-		minAmount = decimal.NewFromInt(1)
-	}
-	if amount.IsNegative() {
-		amount = amount.Abs()
-	}
-	if amount.LessThan(minAmount) {
-		return
-	}
-
-	baseRecord := repository.TransferRecord{
-		TxHash:          txHash,
-		BlockNumber:     blockNumber,
-		BlockTime:       int64(blockTimestamp) * 1000,
-		AssetCode:       asset,
-		ContractAddress: sql.NullString{},
-		FromAddress:     strings.ToLower(strings.TrimSpace(fromAddress)),
-		ToAddress:       strings.ToLower(strings.TrimSpace(toAddress)),
-		Amount:          amount,
-		LogIndex:        logIndex,
-		Status:          "CONFIRMED",
-	}
-
-	from := strings.ToLower(strings.TrimSpace(fromAddress))
-	to := strings.ToLower(strings.TrimSpace(toAddress))
-
-	var lookupAddrs []string
-	if from != "" {
-		lookupAddrs = append(lookupAddrs, from)
-	}
-	if to != "" && to != from {
-		lookupAddrs = append(lookupAddrs, to)
-	}
-	if len(lookupAddrs) == 0 {
-		return
-	}
-	chatMap, err := s.ushieldTrace.FindChatIDsDirect(lookupAddrs)
-	if err != nil {
-		s.logger.Printf("ushield find chat_id direct failed: tx=%s err=%v", txHash, err)
-		return
-	}
-	fromChatList, fromOK := chatMap[from]
-	toChatList, toOK := chatMap[to]
-	if !fromOK && !toOK {
-		return
-	}
-
-	if fromOK {
-		rec := baseRecord
-		rec.WatchAddress = from
-		for _, chatID := range fromChatList {
-			chatID := chatID
-			go s.sendUShieldTransferNotify(context.Background(), chatID, "OUT", rec)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ts, err := s.client.GetBlockTimestamp(ctx, blockNumber)
+	if err != nil || ts == 0 {
+		if err != nil {
+			s.logger.Printf("block timestamp fetch failed: number=%d err=%v", blockNumber, err)
 		}
+		return time.Now().UnixMilli()
 	}
-	if toOK {
-		rec := baseRecord
-		rec.WatchAddress = to
-		for _, chatID := range toChatList {
-			chatID := chatID
-			go s.sendUShieldTransferNotify(context.Background(), chatID, "IN", rec)
-		}
-	}
-}
-
-func (s *BSCScanner) sendUShieldTransferNotify(ctx context.Context, chatID string, direction string, record repository.TransferRecord) {
-	asset := strings.ToUpper(strings.TrimSpace(record.AssetCode))
-	if asset == "" {
-		asset = "USDT"
-	}
-	dirUpper := strings.ToUpper(strings.TrimSpace(direction))
-
-	var emoji string
-	var headerSign string
-	var amountStr string
-	switch dirUpper {
-	case "IN":
-		emoji = "🟢"
-		headerSign = "+"
-		amountStr = "+" + record.Amount.String()
-	default:
-		emoji = "🔴"
-		headerSign = "-"
-		amountStr = "-" + record.Amount.String()
-	}
-
-	t := time.UnixMilli(record.BlockTime).In(time.FixedZone("CST", 8*3600)).Format("2006-01-02 15:04:05")
-
-	usdtBalance, bnbBalance, err := s.getCurrentBSCBalances(ctx, record.WatchAddress)
-	if err != nil {
-		s.logger.Printf("ushield notify load balances failed: address=%s err=%v", record.WatchAddress, err)
-		usdtBalance = decimal.Zero
-		bnbBalance = decimal.Zero
-	}
-
-	header := fmt.Sprintf("%s收入%s提醒 %s%s %s", emoji, asset, headerSign, record.Amount.String(), asset)
-	if dirUpper != "IN" {
-		header = fmt.Sprintf("%s支出%s提醒 %s%s %s", emoji, asset, headerSign, record.Amount.String(), asset)
-	}
-
-	text := fmt.Sprintf(
-		"%s\n\n付款地址:  <code>%s</code>\n收款地址:  <code>%s</code>\n交易时间:    %s\n交易金额:    %s %s\n\nUSDT余额:%s USDT\nBNB余额: %s BNB",
-		header,
-		record.FromAddress,
-		record.ToAddress,
-		t,
-		amountStr,
-		asset,
-		usdtBalance.String(),
-		bnbBalance.String(),
-	)
-
-	var buttons [][]telegramInlineButton
-	row1 := []telegramInlineButton{}
-	if txHash := strings.TrimSpace(record.TxHash); txHash != "" {
-		row1 = append(row1, telegramInlineButton{
-			Text: "查看交易",
-			URL:  "https://bscscan.com/tx/" + txHash,
-		})
-	}
-	row2 := []telegramInlineButton{}
-	if from := strings.TrimSpace(record.FromAddress); from != "" {
-		row2 = append(row2, telegramInlineButton{
-			Text: "付款地址",
-			URL:  "https://bscscan.com/address/" + from,
-		})
-	}
-	if to := strings.TrimSpace(record.ToAddress); to != "" {
-		row2 = append(row2, telegramInlineButton{
-			Text: "收款地址",
-			URL:  "https://bscscan.com/address/" + to,
-		})
-	}
-	if len(row1) > 0 {
-		buttons = append(buttons, row1)
-	}
-	if len(row2) > 0 {
-		buttons = append(buttons, row2)
-	}
-
-	s.logger.Printf("ushield notify -> telegram: chat_id=%s direction=%s asset=%s amount=%s address=%s",
-		chatID, dirUpper, asset, record.Amount.String(), record.WatchAddress)
-	if len(buttons) > 0 {
-		s.telegramSender.SendToChatID(ctx, chatID, text, buttons)
-	} else {
-		s.telegramSender.SendToChatID(ctx, chatID, text)
-	}
+	return int64(ts) * 1000
 }
 
 func (s *BSCScanner) refreshBalances(ctx context.Context, addresses []string, includeZero bool) {
@@ -1155,6 +988,138 @@ func (s *BSCScanner) syncRecentBSCUSDTTransfers(ctx context.Context, watchAddres
 	}
 
 	return insertedIn, insertedOut, nil
+}
+
+// syncTodayInboundUSDT 在手动「更新余额」后异步回补当天（00:00 → 现在）的 USDT 入账记录。
+// 这是显式的用户操作，因此不受 disableUSDTRepair（自动回补开关）影响。
+// 单地址在途时只保留一次，避免并发重复扫链。
+func (s *BSCScanner) syncTodayInboundUSDT(addresses []string) {
+	for _, address := range addresses {
+		address = strings.ToLower(strings.TrimSpace(address))
+		if address == "" {
+			continue
+		}
+		if !s.tryStartTodayRepair(address) {
+			s.logger.Printf("skip today bsc usdt repair: address=%s reason=repair_inflight", address)
+			continue
+		}
+		go func(addr string) {
+			defer s.finishTodayRepair(addr)
+
+			ctx, cancel := context.WithTimeout(context.Background(), bscTodayUSDTRepairTimeout)
+			defer cancel()
+
+			insertedIn, err := s.syncTodayBSCUSDTTransfersIn(ctx, addr)
+			if err != nil {
+				s.logger.Printf("repair today bsc usdt transfers failed: address=%s err=%v", addr, err)
+				return
+			}
+			s.logger.Printf("repair today bsc usdt transfers done: address=%s inserted_in=%d", addr, insertedIn)
+		}(address)
+	}
+}
+
+func (s *BSCScanner) tryStartTodayRepair(address string) bool {
+	s.todayRepairMu.Lock()
+	defer s.todayRepairMu.Unlock()
+	if _, exists := s.todayRepairRunning[address]; exists {
+		return false
+	}
+	s.todayRepairRunning[address] = struct{}{}
+	return true
+}
+
+func (s *BSCScanner) finishTodayRepair(address string) {
+	s.todayRepairMu.Lock()
+	defer s.todayRepairMu.Unlock()
+	delete(s.todayRepairRunning, address)
+}
+
+// syncTodayBSCUSDTTransfersIn 回补当天 00:00 → 现在的 USDT 入账记录。
+// 先用二分查块把「当天 00:00」换算成块高，再按 bscTodayUSDTRepairChunkBlocks
+// 分块用 topic2 只取收款地址为该地址的日志，最后以 (tx_hash, asset, log_index)
+// 幂等写入入账表，重复记录会被忽略。
+func (s *BSCScanner) syncTodayBSCUSDTTransfersIn(ctx context.Context, watchAddress string) (int, error) {
+	watchAddress = strings.ToLower(strings.TrimSpace(watchAddress))
+	if watchAddress == "" {
+		return 0, fmt.Errorf("empty address")
+	}
+
+	headBlock, err := s.client.BlockNumber(ctx)
+	if err != nil {
+		return 0, err
+	}
+	fromBlock, err := s.client.BlockNumberAtOrAfter(ctx, headBlock, todayStartMillis()/1000)
+	if err != nil {
+		return 0, err
+	}
+	if fromBlock > headBlock {
+		return 0, nil
+	}
+
+	blockTimes := make(map[uint64]time.Time)
+	insertedIn := 0
+	for from := fromBlock; from <= headBlock; {
+		to := from + bscTodayUSDTRepairChunkBlocks - 1
+		if to > headBlock {
+			to = headBlock
+		}
+
+		transfers, err := s.client.GetUSDTInboundTransfersByRange(ctx, watchAddress, from, to)
+		if err != nil {
+			return insertedIn, err
+		}
+		for _, transfer := range transfers {
+			if !strings.EqualFold(strings.TrimSpace(transfer.To), watchAddress) {
+				continue
+			}
+
+			blockTime, ok := blockTimes[transfer.BlockNumber]
+			if !ok {
+				timestamp, err := s.client.GetBlockTimestamp(ctx, transfer.BlockNumber)
+				if err != nil {
+					s.logger.Printf("load bsc block timestamp failed during today repair: address=%s block=%d err=%v", watchAddress, transfer.BlockNumber, err)
+					continue
+				}
+				blockTime = time.Unix(int64(timestamp), 0)
+				blockTimes[transfer.BlockNumber] = blockTime
+			}
+
+			amount := decimal.NewFromBigInt(transfer.Value, 0).Div(decimal.NewFromInt(1_000_000_000_000_000_000))
+			record := repository.TransferRecord{
+				TxHash:      transfer.TxHash,
+				BlockNumber: int64(transfer.BlockNumber),
+				BlockTime:   blockTime.UnixMilli(),
+				AssetCode:   "USDT",
+				ContractAddress: sql.NullString{
+					String: s.client.USDTContract(),
+					Valid:  s.client.USDTContract() != "",
+				},
+				WatchAddress: watchAddress,
+				FromAddress:  strings.ToLower(strings.TrimSpace(transfer.From)),
+				ToAddress:    strings.ToLower(strings.TrimSpace(transfer.To)),
+				Amount:       amount,
+				LogIndex:     int(transfer.LogIndex),
+				Status:       "CONFIRMED",
+			}
+
+			inserted, err := s.repo.InsertBSCTransferInIfAbsent(ctx, record)
+			if err != nil {
+				s.logger.Printf("insert bsc transfer in failed during today repair: address=%s tx=%s err=%v", watchAddress, transfer.TxHash, err)
+				continue
+			}
+			if inserted {
+				insertedIn++
+			}
+		}
+
+		if to >= headBlock {
+			break
+		}
+		from = to + 1
+	}
+
+	return insertedIn, nil
 }
 
 func (s *BSCScanner) findRecentBSCBlockWindow(ctx context.Context, headBlock uint64, since time.Time) (uint64, map[uint64]time.Time, error) {

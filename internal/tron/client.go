@@ -42,6 +42,9 @@ type Client struct {
 	minInterval  time.Duration
 	rateMu       sync.Mutex
 	nextRequest  time.Time
+
+	tronGridBaseURL string
+	tronGridAPIKey  string
 }
 
 type rpcErrorResponse struct {

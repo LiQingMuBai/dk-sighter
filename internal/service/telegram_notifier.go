@@ -17,16 +17,11 @@ import (
 	"tron_watcher/internal/repository"
 )
 
-type telegramInlineButton struct {
-	Text     string         `json:"text"`
-	URL      string         `json:"url,omitempty"`
-	CopyText map[string]any `json:"copy_text,omitempty"`
-}
-
-type telegramChatMessage struct {
-	chatID  string
-	text    string
-	buttons [][]telegramInlineButton
+type telegramMsg struct {
+	chatID string
+	text   string
+	chain  string
+	hash   string
 }
 
 type TelegramNotifier struct {
@@ -39,8 +34,7 @@ type TelegramNotifier struct {
 	logger     *log.Logger
 	minAmount  decimal.Decimal
 
-	queue chan string
-	directQueue chan telegramChatMessage
+	queue chan telegramMsg
 
 	mu       sync.Mutex
 	recent   map[string]time.Time
@@ -58,17 +52,13 @@ func NewTelegramNotifier(cfg config.TelegramConfig) *TelegramNotifier {
 	if queueSize <= 0 {
 		queueSize = 256
 	}
-	directQueueSize := queueSize * 4
-	if directQueueSize <= 0 {
-		directQueueSize = 1024
-	}
 	baseURL := strings.TrimSpace(cfg.APIBaseURL)
 	if baseURL == "" {
 		baseURL = "https://api.telegram.org"
 	}
 
 	enabled := cfg.Enabled
-	if strings.TrimSpace(cfg.BotToken) == "" {
+	if strings.TrimSpace(cfg.BotToken) == "" || strings.TrimSpace(cfg.ChatID) == "" {
 		enabled = false
 	}
 	minAmount, err := decimal.NewFromString(strings.TrimSpace(cfg.MinAmount))
@@ -87,12 +77,18 @@ func NewTelegramNotifier(cfg config.TelegramConfig) *TelegramNotifier {
 			Timeout: timeout,
 		},
 		logger: tronLogger(),
-		queue:  make(chan string, queueSize),
-		directQueue: make(chan telegramChatMessage, directQueueSize),
+		queue:  make(chan telegramMsg, queueSize),
 		recent: make(map[string]time.Time),
 		retain: 10 * time.Minute,
 		cleanN: 256,
 	}
+}
+
+func (n *TelegramNotifier) SetLogger(logger *log.Logger) {
+	if n == nil || logger == nil {
+		return
+	}
+	n.logger = logger
 }
 
 func (n *TelegramNotifier) NotifyTransfer(ctx context.Context, chain string, direction string, record repository.TransferRecord) {
@@ -127,18 +123,17 @@ func (n *TelegramNotifier) NotifyTransfer(ctx context.Context, chain string, dir
 	}
 
 	text := n.format(chain, direction, record)
+	msg := telegramMsg{
+		chatID: n.chatID,
+		text:   text,
+		chain:  strings.ToLower(chain),
+		hash:   record.TxHash,
+	}
 	select {
-	case n.queue <- text:
+	case n.queue <- msg:
 	default:
 		n.logger.Printf("telegram queue full, drop message: chain=%s dir=%s tx=%s", chain, direction, record.TxHash)
 	}
-}
-
-func (n *TelegramNotifier) SetLogger(logger *log.Logger) {
-	if n == nil || logger == nil {
-		return
-	}
-	n.logger = logger
 }
 
 func (n *TelegramNotifier) Run(ctx context.Context) error {
@@ -152,12 +147,7 @@ func (n *TelegramNotifier) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		case msg := <-n.queue:
-			n.send(ctx, n.chatID, msg, nil)
-		case direct := <-n.directQueue:
-			if strings.TrimSpace(direct.chatID) == "" {
-				continue
-			}
-			n.send(ctx, direct.chatID, direct.text, direct.buttons)
+			n.send(ctx, msg)
 		}
 	}
 }
@@ -181,17 +171,67 @@ func formatTransferText(chain string, direction string, record repository.Transf
 }
 
 func (n *TelegramNotifier) format(chain string, direction string, record repository.TransferRecord) string {
-	return formatTransferText(chain, direction, record)
+	t := time.UnixMilli(record.BlockTime).In(time.FixedZone("CST", 8*3600)).Format("2006-01-02 15:04:05")
+	status := record.Status
+	if status == "" {
+		status = "SUCCESS"
+	}
+	return fmt.Sprintf(
+		"<b>[%s] %s %s</b>\n"+
+			"<code>addr=%s</code>\n"+
+			"asset=<b>%s</b> amount=<b>%s</b>\n"+
+			"from=<code>%s</code>\n"+
+			"to=<code>%s</code>\n"+
+			"block=%d time=%s\n"+
+			"hash=<code>%s</code>",
+		strings.ToUpper(chain),
+		strings.ToUpper(direction),
+		status,
+		record.WatchAddress,
+		record.AssetCode,
+		record.Amount.String(),
+		record.FromAddress,
+		record.ToAddress,
+		record.BlockNumber,
+		t,
+		record.TxHash,
+	)
 }
 
-func (n *TelegramNotifier) send(ctx context.Context, chatID string, text string, buttons [][]telegramInlineButton) {
+func txExplorerURL(chain string, hash string) string {
+	switch strings.ToLower(chain) {
+	case "bsc":
+		return "https://bscscan.com/tx/" + hash
+	default:
+		return "https://tronscan.org/#/transaction/" + hash
+	}
+}
+
+func (n *TelegramNotifier) send(ctx context.Context, msg telegramMsg) {
+	var replyMarkup map[string]any
+	if msg.chain != "" && msg.hash != "" {
+		replyMarkup = map[string]any{
+			"inline_keyboard": [][]map[string]any{
+				{
+					{
+						"text": "查看交易",
+						"url":  txExplorerURL(msg.chain, msg.hash),
+					},
+				},
+			},
+		}
+	}
+	n.postMessage(ctx, msg.chatID, msg.text, replyMarkup)
+}
+
+func (n *TelegramNotifier) postMessage(ctx context.Context, chatID string, text string, replyMarkup map[string]any) {
 	reqBody := map[string]any{
 		"chat_id":    chatID,
 		"text":       text,
 		"parse_mode": "HTML",
 	}
-	if len(buttons) > 0 {
-		reqBody["reply_markup"] = map[string]any{"inline_keyboard": buttons}
+	if replyMarkup != nil {
+		reqBody["reply_markup"] = replyMarkup
 	}
 	data, _ := json.Marshal(reqBody)
 
@@ -212,28 +252,6 @@ func (n *TelegramNotifier) send(ctx context.Context, chatID string, text string,
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		n.logger.Printf("telegram send non-2xx: chat_id=%s status=%s", chatID, resp.Status)
-	}
-}
-
-func (n *TelegramNotifier) SendToChatID(ctx context.Context, chatID string, text string, buttons ...[][]telegramInlineButton) {
-	if !n.enabled {
-		return
-	}
-	chatID = strings.TrimSpace(chatID)
-	if chatID == "" || strings.TrimSpace(text) == "" {
-		return
-	}
-	msg := telegramChatMessage{
-		chatID: chatID,
-		text:   text,
-	}
-	if len(buttons) > 0 && buttons[0] != nil {
-		msg.buttons = buttons[0]
-	}
-	select {
-	case n.directQueue <- msg:
-	default:
-		n.logger.Printf("telegram direct queue full, drop message: chat_id=%s", chatID)
 	}
 }
 

@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/shopspring/decimal"
 	"golang.org/x/sync/errgroup"
 
 	"tron_watcher/internal/bsc"
@@ -21,11 +22,9 @@ import (
 	"tron_watcher/internal/database"
 	"tron_watcher/internal/repository"
 	"tron_watcher/internal/service"
-	"tron_watcher/internal/ushield_trace"
 )
 
 const (
-	wsRetryDelay                 = 3 * time.Second
 	defaultBackupMinRequestDelay = 20 * time.Millisecond
 	defaultBackupTriggerInterval = 15 * time.Second
 )
@@ -66,9 +65,6 @@ func main() {
 	if strings.TrimSpace(cfg.BSC.USDTContract) == "" {
 		log.Fatalf("bsc backup usdt contract is required")
 	}
-	if strings.TrimSpace(opts.WSSURL) == "" {
-		log.Fatalf("bsc backup wss url is required in wss sync mode")
-	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -85,16 +81,6 @@ func main() {
 	}
 
 	terminalLogger := service.TaskLogger("bsc-backup-block-sync")
-
-	ushieldTraceSvc, err := ushield_trace.NewService(cfg.UShieldMySQL, "bsc")
-	if err != nil {
-		log.Fatalf("init ushield trace service failed: %v", err)
-	}
-	defer ushieldTraceSvc.Close()
-	ushieldTraceSvc.SetLogger(terminalLogger)
-
-	tgNotifier := service.NewTelegramNotifier(cfg.Telegram)
-	tgNotifier.SetLogger(terminalLogger)
 
 	cache := service.NewBSCAddressCache(repo)
 	cache.SetLogger(terminalLogger)
@@ -115,9 +101,9 @@ func main() {
 	scanner.SetLogger(terminalLogger)
 	scanner.SetDeferBalanceRefreshInCatchUp(true)
 	scanner.SetFastCatchUpThreshold(opts.FastCatchUpLag)
-	scanner.SetDisableBookkeeping(true)
-	scanner.SetUShieldTrace(ushieldTraceSvc)
-	scanner.SetTelegramDirectSender(tgNotifier)
+	// 命中的入账 USDT（金额 >= 1）落库到入账记录并刷新余额；本任务不写支出记录。
+	scanner.SetDisableOutboundBookkeeping(true)
+	scanner.SetInboundRecordMinAmount(decimal.NewFromInt(1))
 	repairOwner := buildBSCRepairOwner(opts.SyncKey)
 	var (
 		modeMu        sync.Mutex
@@ -194,36 +180,21 @@ func main() {
 	})
 	scanner.SetSkipToLatestOnLag(false)
 
-	log.Printf("starting bsc backup block sync: mode=wss sync_key=%s main_sync_key=%s http=%s wss=%s start_block=%d confirmations=%d main_stale_duration=%s trigger_interval=%s min_request_interval=%s",
-		opts.SyncKey, opts.MainSyncKey, opts.HTTPURL, maskEndpoint(opts.WSSURL), opts.StartBlock, opts.Confirmations, opts.MainStaleDuration, opts.TriggerInterval, opts.MinRequestInterval)
+	log.Printf("starting bsc backup block sync: mode=polling sync_key=%s main_sync_key=%s http=%s start_block=%d confirmations=%d main_stale_duration=%s trigger_interval=%s min_request_interval=%s",
+		opts.SyncKey, opts.MainSyncKey, opts.HTTPURL, opts.StartBlock, opts.Confirmations, opts.MainStaleDuration, opts.TriggerInterval, opts.MinRequestInterval)
 	log.Printf("note: this task uses an independent sync cursor and does not change the main bsc block sync flow")
-	log.Printf("note: backup sync is driven by bsc websocket newHeads events, not by timer polling")
-	log.Printf("note: backup sync also uses a small periodic trigger as a safety net when websocket events are delayed or silent")
+	log.Printf("note: backup sync is driven by a periodic timer trigger; the bsc websocket newHeads subscription is not used, to keep RPC request volume low")
 	log.Printf("note: backup sync is gap-first: when no skipped main gap exists, it will not actively follow the main cursor")
 	log.Printf("note: each backup process only continues its own repairing gap and will claim the next pending gap in order")
 	log.Printf("note: if main sync cursor is stale for longer than the configured duration, backup sync will switch to takeover mode and catch up to chain latest")
 	log.Printf("note: when the main scanner skips lagging block ranges, backup sync will prioritize repairing pending sync_gaps rows before returning to idle mode")
 	log.Printf("note: during each catch-up run, backup sync records transfers first and defers matched address balance refresh until the end of the run")
 	log.Printf("note: when scan_lag is greater than %d, backup sync marks the run as fast catch-up mode and switches back automatically after catching up", opts.FastCatchUpLag)
-	log.Printf("note: matched BNB/USDT transfers will be written into transfer records, duplicate hashes will be skipped, and BNB/USDT balances will only be updated when on-chain current balance differs from mysql")
+	log.Printf("note: matched inbound USDT transfers with amount >= 1 are written to inbound records and trigger a balance refresh; outbound records are not written by this task")
 
 	group, groupCtx := errgroup.WithContext(ctx)
 	group.Go(func() error {
 		err := cache.Run(groupCtx, cfg.AddressReloadInterval())
-		if err != nil && err != context.Canceled {
-			return err
-		}
-		return nil
-	})
-	group.Go(func() error {
-		err := ushieldTraceSvc.Run(groupCtx)
-		if err != nil && err != context.Canceled {
-			return err
-		}
-		return nil
-	})
-	group.Go(func() error {
-		err := tgNotifier.Run(groupCtx)
 		if err != nil && err != context.Canceled {
 			return err
 		}
@@ -238,9 +209,6 @@ func main() {
 	})
 	group.Go(func() error {
 		return runTriggerHeartbeat(groupCtx, scanner, opts.TriggerInterval)
-	})
-	group.Go(func() error {
-		return runWSSLoop(groupCtx, client, scanner)
 	})
 
 	if err := group.Wait(); err != nil && err != context.Canceled {
@@ -381,27 +349,6 @@ func alignBackupSyncCursor(ctx context.Context, repo *repository.DB, opts syncOp
 	return nil
 }
 
-func runWSSLoop(ctx context.Context, client *bsc.Client, scanner *service.BSCScanner) error {
-	for {
-		log.Printf("bsc backup wss listener connecting")
-		err := client.SubscribeNewHeads(ctx, func() {
-			scanner.Trigger()
-		})
-		if err == nil || err == context.Canceled {
-			return err
-		}
-
-		log.Printf("bsc backup wss listener stopped, retry after %s: %v", wsRetryDelay, err)
-		timer := time.NewTimer(wsRetryDelay)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return ctx.Err()
-		case <-timer.C:
-		}
-	}
-}
-
 func runTriggerHeartbeat(ctx context.Context, scanner *service.BSCScanner, interval time.Duration) error {
 	if scanner == nil || interval <= 0 {
 		return nil
@@ -498,15 +445,4 @@ func defaultConfigPath() string {
 		}
 	}
 	return filepath.Join("configs", "config.yaml")
-}
-
-func maskEndpoint(value string) string {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return ""
-	}
-	if len(value) <= 16 {
-		return value
-	}
-	return value[:10] + "..." + value[len(value)-6:]
 }

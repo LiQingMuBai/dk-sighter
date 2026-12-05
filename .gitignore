@@ -9,7 +9,9 @@
 *.jpeg
 *.gif
 
-configs/config.yaml
+configs/*.yaml
+!configs/*.example.yaml
+cmd/tools/dbdump/dump.sql
 data/
 logs/
 bin/

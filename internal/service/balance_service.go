@@ -25,6 +25,10 @@ const tronUSDTRepairLookback = 5 * time.Minute
 const tronImmediateBalanceRefreshDelay = 30 * time.Second
 const tronImmediateBalanceRefreshTimeout = 12 * time.Second
 
+// tronLocalLocation is the timezone used to decide the start of "today" for
+// the TronGrid same-day USDT transfer backfill.
+var tronLocalLocation = time.FixedZone("CST", 8*60*60)
+
 var usdtTransferRepairThreshold = decimal.NewFromInt(1)
 var tronImmediateRefreshDelayBalanceDiffThreshold = decimal.NewFromInt(1)
 
@@ -829,10 +833,15 @@ func (s *BalanceService) getCurrentTRXBalance(ctx context.Context, addressBase58
 }
 
 func (s *BalanceService) syncRecentUSDTTransfersIfNeeded(ctx context.Context, addressBase58, addressHex string, currentDBBalance, latestBalance decimal.Decimal) {
-	if latestBalance.Sub(currentDBBalance).Abs().LessThanOrEqual(usdtTransferRepairThreshold) {
+	if ctx.Err() != nil {
 		return
 	}
-	if ctx.Err() != nil {
+
+	useTronGrid := s.tronClient.TronGridConfigured()
+	// The TronGrid index is cheap and indexed, so it always sweeps the current
+	// day. The block scan fallback is expensive, so it keeps the original
+	// balance-diff guard.
+	if !useTronGrid && latestBalance.Sub(currentDBBalance).Abs().LessThanOrEqual(usdtTransferRepairThreshold) {
 		return
 	}
 	if !s.tryStartUSDTRepair(addressBase58) {
@@ -846,6 +855,18 @@ func (s *BalanceService) syncRecentUSDTTransfersIfNeeded(ctx context.Context, ad
 
 		repairCtx, cancel := context.WithTimeout(context.Background(), tronUSDTRepairTimeout)
 		defer cancel()
+
+		if useTronGrid {
+			insertedIn, err := s.syncTodayTronUSDTTransfersIn(repairCtx, addressBase58, addressHex)
+			if err != nil {
+				s.logger.Printf("sync today tron usdt transfers failed: address=%s old_balance=%s new_balance=%s err=%v",
+					addressBase58, currentDBBalance.String(), latestBalance.String(), err)
+				return
+			}
+			s.logger.Printf("sync today tron usdt transfers done: address=%s old_balance=%s new_balance=%s inserted_in=%d",
+				addressBase58, currentDBBalance.String(), latestBalance.String(), insertedIn)
+			return
+		}
 
 		insertedIn, insertedOut, err := s.syncRecentTronUSDTTransfers(repairCtx, addressBase58, addressHex, time.Now().Add(-tronUSDTRepairLookback))
 		if err != nil {
@@ -872,6 +893,92 @@ func (s *BalanceService) finishUSDTRepair(addressBase58 string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.usdtRepairing, addressBase58)
+}
+
+// todayStartMillis returns the millisecond timestamp of 00:00 of the current
+// day in the configured local timezone.
+func todayStartMillis() int64 {
+	now := time.Now().In(tronLocalLocation)
+	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, tronLocalLocation)
+	return start.UnixMilli()
+}
+
+// syncTodayTronUSDTTransfersIn backfills today's incoming USDT transfers for
+// the watch address using the TronGrid index. Records are inserted with the
+// same (tx_hash, asset_code, log_index) identity as the block scanner, so
+// duplicates are ignored by the database.
+func (s *BalanceService) syncTodayTronUSDTTransfersIn(ctx context.Context, watchAddressBase58, watchAddressHex string) (int, error) {
+	transfers, err := s.tronClient.ListTRC20TransfersIn(ctx, watchAddressBase58, todayStartMillis(), time.Now().UnixMilli())
+	if err != nil {
+		return 0, err
+	}
+	if len(transfers) == 0 {
+		return 0, nil
+	}
+
+	normalizedWatchHex := tron.NormalizeHexAddress(watchAddressHex)
+	insertedIn := 0
+	processedTx := make(map[string]struct{}, len(transfers))
+	for _, transfer := range transfers {
+		if _, ok := processedTx[transfer.TxID]; ok {
+			continue
+		}
+		processedTx[transfer.TxID] = struct{}{}
+
+		select {
+		case <-ctx.Done():
+			return insertedIn, ctx.Err()
+		default:
+		}
+
+		txInfo, err := s.tronClient.GetTransactionInfoFromTronGrid(ctx, transfer.TxID)
+		if err != nil {
+			s.logger.Printf("load trongrid tx info failed during usdt sync: address=%s tx=%s err=%v", watchAddressBase58, transfer.TxID, err)
+			continue
+		}
+
+		for idx, logItem := range txInfo.Log {
+			if !s.tronClient.IsUSDTTransferLog(logItem) {
+				continue
+			}
+
+			fromHex, toHex, amount, err := s.tronClient.DecodeTransferLog(logItem)
+			if err != nil {
+				s.logger.Printf("decode tron usdt transfer failed during usdt sync: address=%s tx=%s err=%v", watchAddressBase58, transfer.TxID, err)
+				continue
+			}
+			if !strings.EqualFold(tron.NormalizeHexAddress(toHex), normalizedWatchHex) {
+				continue
+			}
+
+			record := repository.TransferRecord{
+				TxHash:      transfer.TxID,
+				BlockNumber: txInfo.BlockNo,
+				BlockTime:   transfer.BlockTimestamp,
+				AssetCode:   "USDT",
+				ContractAddress: sqlNullString(
+					tron.NormalizeHexAddress(logItem.Address),
+				),
+				WatchAddress: watchAddressBase58,
+				FromAddress:  fallbackBase58(fromHex, ""),
+				ToAddress:    fallbackBase58(toHex, ""),
+				Amount:       amount,
+				LogIndex:     idx,
+				Status:       "CONFIRMED",
+			}
+
+			inserted, err := s.repo.InsertTransferInIfAbsent(ctx, record)
+			if err != nil {
+				s.logger.Printf("insert tron transfer in failed during usdt sync: address=%s tx=%s err=%v", watchAddressBase58, transfer.TxID, err)
+				continue
+			}
+			if inserted {
+				insertedIn++
+			}
+		}
+	}
+
+	return insertedIn, nil
 }
 
 func (s *BalanceService) syncRecentTronUSDTTransfers(ctx context.Context, watchAddressBase58, watchAddressHex string, since time.Time) (int, int, error) {
