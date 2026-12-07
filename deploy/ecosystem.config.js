@@ -157,9 +157,9 @@ module.exports = {
       cwd: __dirname,
       interpreter: 'none',
       // 该任务遍历完全部活跃地址即退出（缓存新鲜且余额低于阈值的地址直接跳过链上查询），
-      // autorestart 让 pm2 在 1 小时后开启下一轮
+      // autorestart 让 pm2 在 30 分钟后开启下一轮
       autorestart: true,
-      restart_delay: 3600000,
+      restart_delay: 1800000,
       max_restarts: 100,
       kill_timeout: 5000,
       merge_logs: true,

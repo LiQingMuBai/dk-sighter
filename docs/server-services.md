@@ -22,7 +22,7 @@
 | 3 | `tron-backup-block-sync` | 常驻 | **TRON 扫链**：扫描 TRX / USDT 转账，写入转账记录并触发匹配地址的延迟余额刷新。 | `configs/config.yaml` |
 | 4 | `tron-mnemonic-backup` | 常驻 | **TRON 增量备份**：把源库 `watch_addresses` / `transfer_in_records` 增量同步到备份库（`id` 水位 + `ON DUPLICATE KEY UPDATE`，可重复执行）。 | `configs/tron-mnemonic-backup.yaml` |
 | 5 | `bsc-mnemonic-backup` | 常驻 | **BSC 增量备份**：把 `bsc_watch_addresses` / `bsc_transfer_in_records`（按 `mnemonic_tag` 过滤）增量同步到备份库。 | `configs/bsc-mnemonic-backup.yaml` |
-| 6 | `bsc-transfer-gas` | 循环任务 | **补手续费**：遍历活跃地址，对 `USDT > 10` 且 `BNB ≤ 0.001` 的地址补 `0.001 BNB`；跑完一轮自动退出，由 pm2 拉起下一轮（间隔 5 小时）。先查 USDT，不达标不再查 BNB；`bsc_asset_balances` 缓存 6 小时内且 USDT ≤ 10 的地址直接跳过链上查询。 | `configs/config.yaml` |
+| 6 | `bsc-transfer-gas` | 循环任务 | **补手续费**：遍历活跃地址，对 `USDT > 10` 且 `BNB ≤ 0.001` 的地址补 `0.001 BNB`；跑完一轮自动退出，由 pm2 拉起下一轮（间隔 30 分钟）。先查 USDT，不达标不再查 BNB；`bsc_asset_balances` 缓存 6 小时内且 USDT ≤ 10 的地址直接跳过链上查询。 | `configs/config.yaml` |
 | 7 | `bsc-usdt-pad-decimals` | 循环任务 | **USDT 小数位补齐**：对 `USDT ≥ 100` 且小数位 > 4 的地址补差额，将余额向上取整到 4 位小数；跑完一轮退出，pm2 每隔 30 分钟拉起下一轮。同样按缓存（6 小时窗口，USDT < 100 直接跳过）做前置粗筛。 | `configs/config.yaml` |
 | 8 | `tron-mnemonic-backup-jinke` | 常驻 | **TRON 增量备份（金科专用）**：同上，但目标库为 `43.199.94.88/jinke`；使用独立二进制副本 `tron-mnemonic-backup-jinke`。 | `configs/tron-mnemonic-backup-jinke.yaml` |
 | 9 | `bsc-mnemonic-backup-jinke` | 常驻 | **BSC 增量备份（金科专用）**：同上，但目标库为 `43.199.94.88/jinke`；使用独立二进制副本 `bsc-mnemonic-backup-jinke`。 | `configs/bsc-mnemonic-backup-jinke.yaml` |
