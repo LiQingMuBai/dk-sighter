@@ -224,7 +224,7 @@ func ListBSCDashboardRecordsByQuery(ctx context.Context, repo any, limit, offset
 	}
 
 	// Default ordering: USDT balance desc takes the highest priority, then BNB balance desc as tie-breaker.
-	orderBy := "COALESCE(usdt.balance, 0) DESC, COALESCE(bnb.balance, 0) DESC, w.id DESC"
+	orderBy := "COALESCE(usdt.balance, 0) DESC, COALESCE(bnb.balance, 0) DESC, w.id ASC"
 	switch sort {
 	case BSCDashboardSortUSDTAsc:
 		orderBy = "COALESCE(usdt.balance, 0) ASC, w.id DESC"

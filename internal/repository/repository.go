@@ -1210,7 +1210,7 @@ func (d *DB) ListDashboardRowsByAddress(ctx context.Context, offset, limit int, 
 	}
 
 	// Default ordering: USDT balance desc takes the highest priority, then TRX balance desc as tie-breaker.
-	orderBy := "COALESCE(usdt.balance, 0) DESC, COALESCE(trx.balance, 0) DESC, w.id DESC"
+	orderBy := "COALESCE(usdt.balance, 0) DESC, COALESCE(trx.balance, 0) DESC, w.id ASC"
 	switch sort {
 	case DashboardSortUSDTAsc:
 		orderBy = "COALESCE(usdt.balance, 0) ASC, w.id DESC"
