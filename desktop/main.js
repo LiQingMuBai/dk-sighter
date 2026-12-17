@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog } = require("electron")
+const { app, BrowserWindow, Menu, dialog, nativeTheme, screen, shell } = require("electron")
 const path = require("path")
 const fs = require("fs")
 const net = require("net")
@@ -161,8 +161,16 @@ async function startGoServer() {
   goProcess.stdout.on("data", (buf) => process.stdout.write(buf))
   goProcess.stderr.on("data", (buf) => process.stderr.write(buf))
 
+  const server = goProcess
+  server.once("exit", () => {
+    if (goProcess === server) {
+      goProcess = null
+      currentPort = null
+    }
+  })
+
   const exited = new Promise((_, reject) => {
-    goProcess.once("exit", (code, signal) => {
+    server.once("exit", (code, signal) => {
       reject(new Error(`go server exited: code=${code} signal=${signal}`))
     })
   })
@@ -171,11 +179,20 @@ async function startGoServer() {
   return port
 }
 
+// Reuse a server that is already running so reopening the window never spawns a second one.
+async function ensureServer() {
+  if (goProcess && currentPort) {
+    return currentPort
+  }
+  return startGoServer()
+}
+
 function killGoServer() {
   if (!goProcess) return
   const pid = goProcess.pid
   const proc = goProcess
   goProcess = null
+  currentPort = null
 
   if (process.platform === "win32") {
     try {
@@ -193,24 +210,168 @@ function killGoServer() {
   } catch (_) {}
 }
 
+function windowStatePath() {
+  return path.join(app.getPath("userData"), "window-state.json")
+}
+
+// Restore the previous window frame, dropping off-screen coordinates from unplugged displays.
+function loadWindowState() {
+  const fallback = { width: 1200, height: 800 }
+  let saved = null
+  try {
+    saved = JSON.parse(fs.readFileSync(windowStatePath(), "utf8"))
+  } catch (_) {
+    return fallback
+  }
+  if (!saved || typeof saved !== "object") return fallback
+
+  const state = {
+    width: Number.isFinite(saved.width) && saved.width > 0 ? saved.width : fallback.width,
+    height: Number.isFinite(saved.height) && saved.height > 0 ? saved.height : fallback.height
+  }
+  if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+    const onScreen = screen.getAllDisplays().some((display) => {
+      const area = display.workArea
+      return (
+        saved.x < area.x + area.width &&
+        saved.x + state.width > area.x &&
+        saved.y < area.y + area.height &&
+        saved.y + state.height > area.y
+      )
+    })
+    if (onScreen) {
+      state.x = saved.x
+      state.y = saved.y
+    }
+  }
+  return state
+}
+
+function saveWindowState(win) {
+  if (!win || win.isDestroyed()) return
+  try {
+    fs.writeFileSync(windowStatePath(), JSON.stringify(win.getNormalBounds()), "utf8")
+  } catch (_) {}
+}
+
 async function createMainWindow() {
-  const port = await startGoServer()
+  const port = await ensureServer()
 
   mainWindow = new BrowserWindow({
-    width: 1200,
-    height: 800,
-    show: true,
+    ...loadWindowState(),
+    minWidth: 720,
+    minHeight: 560,
+    show: false,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#0e1116" : "#f5f7fa",
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true
     }
   })
 
+  mainWindow.once("ready-to-show", () => {
+    if (mainWindow) mainWindow.show()
+  })
+
+  mainWindow.on("close", () => saveWindowState(mainWindow))
+
   mainWindow.on("closed", () => {
     mainWindow = null
   })
 
   await mainWindow.loadURL(`http://127.0.0.1:${port}/`)
+}
+
+function revealConfigFile() {
+  try {
+    const cfg = path.join(app.getPath("userData"), "config.yaml")
+    if (fs.existsSync(cfg)) {
+      shell.showItemInFolder(cfg)
+    } else {
+      shell.openPath(app.getPath("userData"))
+    }
+  } catch (_) {}
+}
+
+// A native menu keeps every command reachable and hides developer tooling in shipped builds.
+function setupApplicationMenu() {
+  const isMac = process.platform === "darwin"
+  const devItems = app.isPackaged
+    ? []
+    : [{ type: "separator" }, { role: "toggleDevTools" }]
+
+  const template = []
+
+  if (isMac) {
+    template.push({
+      label: app.name,
+      submenu: [
+        { role: "about" },
+        { type: "separator" },
+        { label: "显示配置文件…", click: revealConfigFile },
+        { type: "separator" },
+        { role: "services" },
+        { type: "separator" },
+        { role: "hide" },
+        { role: "hideOthers" },
+        { role: "unhide" },
+        { type: "separator" },
+        { role: "quit" }
+      ]
+    })
+  }
+
+  template.push({
+    label: "编辑",
+    submenu: [
+      { role: "undo" },
+      { role: "redo" },
+      { type: "separator" },
+      { role: "cut" },
+      { role: "copy" },
+      { role: "paste" },
+      { role: "selectAll" }
+    ]
+  })
+
+  template.push({
+    label: "视图",
+    submenu: [{ role: "reload" }, { role: "togglefullscreen" }, ...devItems]
+  })
+
+  template.push({
+    label: "窗口",
+    submenu: isMac
+      ? [{ role: "minimize" }, { role: "zoom" }, { type: "separator" }, { role: "front" }]
+      : [{ role: "minimize" }, { role: "close" }]
+  })
+
+  template.push({
+    role: "help",
+    submenu: [
+      {
+        label: "打开接口文档",
+        click: () => {
+          if (currentPort) shell.openExternal(`http://127.0.0.1:${currentPort}/docs`)
+        }
+      }
+    ]
+  })
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
+
+// Turn low-level failures into a message that names the cause and the place to look.
+function friendlyStartupError(err) {
+  const raw = err && err.message ? err.message : String(err)
+  const userDir = app.getPath("userData")
+  if (raw.includes("healthz timeout")) {
+    return `本地服务在 15 秒内未就绪，通常是端口被占用或启动过慢。\n\n日志目录：${path.join(userDir, "logs")}`
+  }
+  if (raw.includes("go server exited")) {
+    return `本地服务启动后立即退出（${raw}），常见原因是 config.yaml 配置有误。\n\n配置文件：${path.join(userDir, "config.yaml")}`
+  }
+  return raw
 }
 
 function setupSingleInstance() {
@@ -236,14 +397,27 @@ app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit()
 })
 
-app.whenReady().then(async () => {
+// With no open window, clicking the Dock icon must bring the app back.
+app.on("activate", () => {
+  if (BrowserWindow.getAllWindows().length > 0) {
+    if (mainWindow) mainWindow.focus()
+    return
+  }
+  startMainWindow()
+})
+
+app.whenReady().then(() => {
   if (!setupSingleInstance()) return
+  setupApplicationMenu()
+  startMainWindow()
+})
+
+async function startMainWindow() {
   try {
     await createMainWindow()
   } catch (err) {
-    const msg = err && err.message ? err.message : String(err)
-    dialog.showErrorBox("Meee 启动失败", msg)
+    dialog.showErrorBox("Meee 启动失败", friendlyStartupError(err))
     killGoServer()
     app.quit()
   }
-})
+}

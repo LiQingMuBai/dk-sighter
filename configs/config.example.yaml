@@ -62,6 +62,12 @@ web:
   session_name: "tron_watcher_session"
   # API 鉴权密钥
   api_key: "change_me_api_key"
+  # 桌面版独立登录用户名（留空则回退到上面的 username）
+  desktop_username: "admin"
+  # 桌面版独立登录密码（留空则回退到上面的 password）
+  desktop_password: "change_me_desktop_123456"
+  # 桌面版 Session 名称（留空则自动使用 session_name + "_desktop"）
+  desktop_session_name: "tron_watcher_session_desktop"
 
 # Telegram 通知配置
 telegram:

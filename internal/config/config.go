@@ -56,6 +56,29 @@ type WebConfig struct {
 	Password    string `yaml:"password"`
 	SessionName string `yaml:"session_name"`
 	APIKey      string `yaml:"api_key"`
+
+	// 桌面版独立登录凭据。留空时回退到上面的 Username/Password。
+	DesktopUsername    string `yaml:"desktop_username"`
+	DesktopPassword    string `yaml:"desktop_password"`
+	DesktopSessionName string `yaml:"desktop_session_name"`
+}
+
+// DesktopCredentials 返回桌面版登录账号密码；未单独配置时回退到网页版凭据。
+func (w WebConfig) DesktopCredentials() (username, password string) {
+	u := strings.TrimSpace(w.DesktopUsername)
+	p := strings.TrimSpace(w.DesktopPassword)
+	if u == "" || p == "" {
+		return w.Username, w.Password
+	}
+	return u, p
+}
+
+// DesktopSessionCookieName 返回桌面版会话 Cookie 名；未单独配置时回退到网页版名称。
+func (w WebConfig) DesktopSessionCookieName() string {
+	if name := strings.TrimSpace(w.DesktopSessionName); name != "" {
+		return name
+	}
+	return w.SessionName
 }
 
 type TelegramConfig struct {
@@ -190,6 +213,9 @@ func (c *Config) setDefaults() {
 	}
 	if c.Web.SessionName == "" {
 		c.Web.SessionName = "tron_watcher_session"
+	}
+	if strings.TrimSpace(c.Web.DesktopSessionName) == "" {
+		c.Web.DesktopSessionName = c.Web.SessionName + "_desktop"
 	}
 	if c.QuickNode.MinRequestIntervalMS == 0 {
 		c.QuickNode.MinRequestIntervalMS = 10

@@ -23,20 +23,20 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <style>
     :root {
-      color-scheme: light;
+      color-scheme: light dark;
       --bg: #f5f7fa;
       --surface: #ffffff;
       --raised: #eceff4;
       --ink: #111827;
       --ink-2: #4b5565;
-      --ink-3: #6b7487;
+      --ink-3: #5f6878;
       --line: rgba(17, 24, 39, 0.08);
       --line-strong: rgba(17, 24, 39, 0.14);
       --row-hover: rgba(17, 24, 39, 0.025);
       --accent: #1f6feb;
       --accent-hover: #1a5fd0;
       --accent-soft: #eaf1fd;
-      --series-quiet: #94a3b8;
+      --series-quiet: #64748b;
       --danger: #be123c;
       --pos: #16a34a;
       --r-card: 12px;
@@ -46,6 +46,47 @@
       --sh-pop: 0 16px 48px rgba(15, 23, 42, 0.16);
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
       --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, "JetBrains Mono", monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0e1116;
+        --surface: #161a21;
+        --raised: #1e242d;
+        --ink: #e8ebf0;
+        --ink-2: #aab3c1;
+        --ink-3: #8b95a4;
+        --line: rgba(255, 255, 255, 0.09);
+        --line-strong: rgba(255, 255, 255, 0.18);
+        --row-hover: rgba(255, 255, 255, 0.045);
+        --accent: #5b9bff;
+        --accent-hover: #82b4ff;
+        --accent-soft: #1b2532;
+        --series-quiet: #8b97a8;
+        --danger: #ff6b81;
+        --pos: #34d399;
+        --sh-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.35);
+        --sh-pop: 0 16px 48px rgba(0, 0, 0, 0.6);
+      }
+
+      .toast {
+        background: #2b323c;
+        color: #f2f4f8;
+      }
+
+      .confirm-btn.danger {
+        border-color: #b3243c;
+        background: #b3243c;
+      }
+
+      .confirm-btn.danger:hover {
+        background: #c9354f;
+        border-color: #c9354f;
+      }
+
+      .link-btn:hover {
+        color: #0b1220;
+      }
     }
 
     * {
@@ -58,7 +99,7 @@
       background: var(--bg);
       color: var(--ink);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
-      font-size: 14px;
+      font-size: 0.875rem;
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
     }
@@ -72,7 +113,7 @@
       width: 100%;
       max-width: 1400px;
       margin: 0 auto;
-      padding: 24px 32px 40px;
+      padding: calc(24px + env(safe-area-inset-top)) calc(32px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(32px + env(safe-area-inset-left));
     }
 
     /* ---------- Header actions ---------- */
@@ -92,7 +133,7 @@
       border-radius: var(--r-ctrl);
       background: var(--accent-soft);
       color: var(--accent-hover);
-      font-size: 13px;
+      font-size: 0.8125rem;
       font-weight: 500;
       white-space: nowrap;
       text-decoration: none;
@@ -101,7 +142,7 @@
 
     .link-btn::after {
       content: "\2192";
-      font-size: 13px;
+      font-size: 0.8125rem;
       opacity: 0.7;
     }
 
@@ -135,7 +176,7 @@
 
     .title {
       margin: 0;
-      font-size: 19px;
+      font-size: 1.1875rem;
       line-height: 1.3;
       font-weight: 600;
       color: var(--ink);
@@ -148,7 +189,7 @@
       gap: 8px;
       margin: 4px 0 0;
       color: var(--ink-3);
-      font-size: 13px;
+      font-size: 0.8125rem;
     }
 
     .status-dot {
@@ -180,7 +221,7 @@
       background: var(--surface);
       color: var(--ink);
       font-family: inherit;
-      font-size: 13px;
+      font-size: 0.8125rem;
       white-space: nowrap;
       text-decoration: none;
       cursor: pointer;
@@ -209,14 +250,14 @@
 
     .summary-label {
       color: var(--ink-3);
-      font-size: 13px;
+      font-size: 0.8125rem;
       margin-bottom: 10px;
     }
 
     .summary-value {
       font-family: var(--mono);
       font-variant-numeric: tabular-nums;
-      font-size: 25px;
+      font-size: 1.5625rem;
       font-weight: 600;
       line-height: 1.15;
       letter-spacing: -0.01em;
@@ -244,7 +285,7 @@
 
     .chart-title {
       margin: 0 0 4px;
-      font-size: 15px;
+      font-size: 0.9375rem;
       font-weight: 600;
       color: var(--ink);
     }
@@ -252,7 +293,7 @@
     .chart-subtitle {
       margin: 0;
       color: var(--ink-3);
-      font-size: 13px;
+      font-size: 0.8125rem;
       line-height: 1.6;
     }
 
@@ -284,7 +325,7 @@
 
     .batch-info {
       color: var(--ink-2);
-      font-size: 13px;
+      font-size: 0.8125rem;
       line-height: 1.5;
     }
 
@@ -311,7 +352,7 @@
 
     .sort-label {
       color: var(--ink-3);
-      font-size: 13px;
+      font-size: 0.8125rem;
       white-space: nowrap;
     }
 
@@ -324,7 +365,7 @@
       border-radius: var(--r-ctrl);
       padding: 0 12px;
       font-family: inherit;
-      font-size: 13px;
+      font-size: 0.8125rem;
       transition: border-color 0.14s var(--ease), box-shadow 0.14s var(--ease);
     }
 
@@ -354,7 +395,7 @@
       background: var(--surface);
       color: var(--ink);
       font-family: inherit;
-      font-size: 13px;
+      font-size: 0.8125rem;
       white-space: nowrap;
       cursor: pointer;
       transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease);
@@ -394,14 +435,14 @@
       padding: 13px 16px;
       border-bottom: 1px solid var(--line);
       text-align: left;
-      font-size: 13.5px;
+      font-size: 0.84375rem;
       vertical-align: middle;
     }
 
     th {
       background: var(--raised);
       color: var(--ink-3);
-      font-size: 12.5px;
+      font-size: 0.78125rem;
       font-weight: 500;
       white-space: nowrap;
     }
@@ -429,7 +470,7 @@
 
     .address {
       font-family: var(--mono);
-      font-size: 13px;
+      font-size: 0.8125rem;
       word-break: break-all;
     }
 
@@ -460,11 +501,26 @@
     .check-cell {
       width: 48px;
       text-align: center;
+      padding: 4px 6px;
+    }
+
+    .check-hit {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .check-hit:hover {
+      background: var(--row-hover);
     }
 
     .check-input {
-      width: 15px;
-      height: 15px;
+      width: 18px;
+      height: 18px;
       margin: 0;
       accent-color: var(--accent);
       cursor: pointer;
@@ -521,7 +577,7 @@
 
     .wallet-address {
       font-family: var(--mono);
-      font-size: 13px;
+      font-size: 0.8125rem;
       line-height: 1.5;
       word-break: break-all;
     }
@@ -534,7 +590,7 @@
       border-radius: 6px;
       background: var(--raised);
       color: var(--ink-2);
-      font-size: 12px;
+      font-size: 0.75rem;
     }
 
     .grid {
@@ -552,14 +608,14 @@
 
     .field-label {
       color: var(--ink-3);
-      font-size: 12px;
+      font-size: 0.75rem;
       margin-bottom: 6px;
     }
 
     .field-value {
       font-family: var(--mono);
       font-variant-numeric: tabular-nums;
-      font-size: 15px;
+      font-size: 0.9375rem;
       font-weight: 600;
       line-height: 1.4;
       color: var(--ink);
@@ -567,7 +623,7 @@
     }
 
     .field-value.time {
-      font-size: 13px;
+      font-size: 0.8125rem;
       font-weight: 500;
       color: var(--ink-2);
     }
@@ -666,7 +722,7 @@
     .completion-title,
     .mnemonic-title {
       margin: 0 0 8px;
-      font-size: 16px;
+      font-size: 1rem;
       font-weight: 600;
       color: var(--ink);
     }
@@ -681,7 +737,7 @@
     .mnemonic-text {
       margin: 0;
       color: var(--ink-2);
-      font-size: 13.5px;
+      font-size: 0.84375rem;
       line-height: 1.7;
       word-break: break-word;
     }
@@ -703,7 +759,7 @@
       background: var(--surface);
       color: var(--ink);
       font-family: inherit;
-      font-size: 13px;
+      font-size: 0.8125rem;
       cursor: pointer;
       transition: background-color 0.14s var(--ease);
     }
@@ -738,7 +794,7 @@
       background: transparent;
       color: var(--ink-2);
       font-family: inherit;
-      font-size: 13px;
+      font-size: 0.8125rem;
       cursor: pointer;
       transition: background-color 0.14s var(--ease), color 0.14s var(--ease);
     }
@@ -755,7 +811,7 @@
 
     .transfer-summary {
       color: var(--ink-3);
-      font-size: 13px;
+      font-size: 0.8125rem;
     }
 
     .transfer-content {
@@ -769,7 +825,7 @@
       padding: 44px 16px;
       text-align: center;
       color: var(--ink-3);
-      font-size: 13.5px;
+      font-size: 0.84375rem;
     }
 
     .transfer-table-wrap {
@@ -791,7 +847,7 @@
 
     .transfer-table .mono {
       font-family: var(--mono);
-      font-size: 12.5px;
+      font-size: 0.78125rem;
       word-break: break-all;
       color: var(--ink-2);
     }
@@ -814,7 +870,7 @@
       border-radius: 6px;
       background: var(--raised);
       color: var(--ink-2);
-      font-size: 12px;
+      font-size: 0.75rem;
     }
 
     .transfer-pager {
@@ -829,7 +885,7 @@
 
     .transfer-pager-info {
       color: var(--ink-3);
-      font-size: 13px;
+      font-size: 0.8125rem;
     }
 
     .transfer-pager-actions,
@@ -858,7 +914,7 @@
       background: var(--surface);
       color: var(--ink);
       font-family: inherit;
-      font-size: 13px;
+      font-size: 0.8125rem;
       cursor: pointer;
       transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease);
     }
@@ -893,7 +949,7 @@
       border-radius: 6px;
       background: var(--accent-soft);
       color: var(--accent-hover);
-      font-size: 12px;
+      font-size: 0.75rem;
       margin-bottom: 12px;
     }
 
@@ -912,7 +968,7 @@
       border-radius: var(--r-ctrl);
       padding: 12px 14px;
       font-family: inherit;
-      font-size: 13.5px;
+      font-size: 0.84375rem;
       line-height: 1.7;
       resize: vertical;
       background: var(--surface);
@@ -930,10 +986,14 @@
       min-height: 20px;
       margin-top: 10px;
       color: var(--danger);
-      font-size: 13px;
+      font-size: 0.8125rem;
     }
 
     .empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
       background: var(--surface);
       border: 1px solid var(--line);
       border-radius: var(--r-card);
@@ -941,7 +1001,30 @@
       text-align: center;
       padding: 56px 16px;
       color: var(--ink-3);
-      font-size: 13.5px;
+      font-size: 0.84375rem;
+    }
+
+    .empty-title {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .empty-hint {
+      font-size: 0.8125rem;
+      color: var(--ink-3);
+    }
+
+    .empty-action {
+      margin-top: 4px;
+      font-size: 0.8125rem;
+      color: var(--accent);
+      text-decoration: none;
+      border-bottom: 1px solid transparent;
+    }
+
+    .empty-action:hover {
+      border-bottom-color: var(--accent);
     }
 
     .pager {
@@ -959,7 +1042,7 @@
 
     .pager-info {
       color: var(--ink-2);
-      font-size: 13px;
+      font-size: 0.8125rem;
     }
 
     .pager-info b {
@@ -986,7 +1069,7 @@
       border-radius: var(--r-ctrl);
       background: var(--surface);
       color: var(--ink);
-      font-size: 13px;
+      font-size: 0.8125rem;
       text-decoration: none;
       transition: background-color 0.14s var(--ease);
     }
@@ -1004,7 +1087,7 @@
     .toast {
       position: fixed;
       left: 50%;
-      bottom: 24px;
+      bottom: calc(24px + env(safe-area-inset-bottom));
       transform: translateX(-50%) translateY(16px);
       min-width: 220px;
       max-width: calc(100vw - 32px);
@@ -1012,7 +1095,7 @@
       border-radius: 10px;
       background: rgba(17, 24, 39, 0.94);
       color: #ffffff;
-      font-size: 13px;
+      font-size: 0.8125rem;
       line-height: 1.5;
       text-align: center;
       opacity: 0;
@@ -1029,13 +1112,13 @@
     /* ---------- Responsive ---------- */
     @media (max-width: 1100px) {
       .page {
-        padding: 20px 20px 32px;
+        padding: calc(20px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
       }
     }
 
     @media (max-width: 860px) {
       .page {
-        padding: 16px 12px 28px;
+        padding: calc(16px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
       }
 
       .topbar {
@@ -1058,6 +1141,12 @@
 
       .mobile-list {
         display: grid;
+      }
+
+      .btn,
+      .transfer-tab,
+      .transfer-pager-btn {
+        min-height: 44px;
       }
     }
 
@@ -1105,13 +1194,87 @@
     }
 
     .lang-switch{display:inline-flex;align-items:center;height:36px;padding:2px;gap:2px;border:1px solid var(--line-strong);border-radius:var(--r-ctrl);background:var(--surface);}
-    .lang-switch button{appearance:none;border:0;background:transparent;color:var(--ink-2);font-family:inherit;font-size:12.5px;line-height:1;height:30px;min-width:34px;padding:0 8px;border-radius:calc(var(--r-ctrl) - 3px);cursor:pointer;transition:background-color .14s var(--ease),color .14s var(--ease);}
+    .lang-switch button{appearance:none;border:0;background:transparent;color:var(--ink-2);font-family:inherit;font-size:0.78125rem;line-height:1;height:30px;min-width:34px;padding:0 8px;border-radius:calc(var(--r-ctrl) - 3px);cursor:pointer;transition:background-color .14s var(--ease),color .14s var(--ease);}
     .lang-switch button:hover{color:var(--ink);}
     .lang-switch button.active{background:var(--accent-soft);color:var(--accent-hover);font-weight:600;}
+
+    @media (max-width: 860px) {
+      .lang-switch {
+        height: 48px;
+      }
+
+      .lang-switch button {
+        height: 44px;
+        min-width: 44px;
+      }
+    }
+
+    /* ---------- Accessibility utilities ---------- */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .title,
+    .chart-title,
+    .empty-title,
+    .transfer-title,
+    .confirm-title,
+    .completion-title,
+    .mnemonic-title {
+      text-wrap: balance;
+    }
+
+    /* Increase Contrast: strengthen text and separator differentiation. */
+    @media (prefers-contrast: more) {
+      :root {
+        --ink-2: #333d4c;
+        --ink-3: #414c5c;
+        --line: rgba(17, 24, 39, 0.24);
+        --line-strong: rgba(17, 24, 39, 0.38);
+      }
+    }
+
+    @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+      :root {
+        --ink-2: #ccd3de;
+        --ink-3: #b3bccb;
+        --line: rgba(255, 255, 255, 0.26);
+        --line-strong: rgba(255, 255, 255, 0.4);
+      }
+    }
+
+    /* Reduce Transparency: make overlay scrims opaque. */
+    @media (prefers-reduced-transparency: reduce) {
+      .transfer-mask,
+      .confirm-mask,
+      .completion-mask,
+      .mnemonic-mask {
+        background: rgba(8, 13, 22, 0.92);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
   </style>
 </head>
 <body>
-  <div class="page">
+  <main class="page">
     <div class="topbar">
       <div class="brand-head">
         <svg class="brand-logo" viewBox="0 0 64 64" role="img" aria-label="TronSight">
@@ -1186,14 +1349,18 @@
           class="chart-canvas"
           width="1100"
           height="280"
+          role="img"
+          aria-label="每日发能和激活次数柱状图"
+          data-i18n-aria="dash.chart_aria"
           data-labels='{{ .ChartLabelsJSON }}'
           data-values='{{ .ChartValuesJSON }}'
           data-activate-values='{{ .ChartActivateValuesJSON }}'></canvas>
+        <div id="chartDataTable" class="sr-only"></div>
       </div>
     </div>
 
     <div class="batch-bar">
-      <div class="batch-info">
+      <div class="batch-info" aria-live="polite">
         <span data-i18n="dash.selected_prefix">当前页已选</span> <span id="selectedCount">0</span> <span data-i18n="dash.selected_suffix">个地址</span>
       </div>
       <div class="batch-actions">
@@ -1217,21 +1384,22 @@
     <div class="desktop-table">
       <div class="table-wrap">
         <table>
+          <caption class="sr-only" data-i18n="dash.table_addresses_caption">监控地址余额列表</caption>
           <thead>
             <tr>
-              <th class="check-cell"><input id="selectAllDesktop" class="check-input" type="checkbox" onchange="toggleSelectAll(this.checked)"></th>
-              <th data-i18n="dash.th_address">地址</th>
-              <th data-i18n="dash.th_trx_balance">TRX 余额</th>
-              <th data-i18n="dash.th_usdt_balance">USDT 余额</th>
-              <th data-i18n="dash.th_updated">更新时间</th>
-              <th data-i18n="dash.th_actions">功能</th>
+              <th scope="col" class="check-cell"><label class="check-hit"><input id="selectAllDesktop" class="check-input" type="checkbox" aria-label="全选" data-i18n-aria="dash.select_all" onchange="toggleSelectAll(this.checked)"></label></th>
+              <th scope="col" data-i18n="dash.th_address">地址</th>
+              <th scope="col" data-i18n="dash.th_trx_balance">TRX 余额</th>
+              <th scope="col" data-i18n="dash.th_usdt_balance">USDT 余额</th>
+              <th scope="col" data-i18n="dash.th_updated">更新时间</th>
+              <th scope="col" data-i18n="dash.th_actions">功能</th>
             </tr>
           </thead>
           <tbody>
             {{ range .Rows }}
             <tr>
               <td class="check-cell">
-                <input class="check-input address-checkbox" type="checkbox" value="{{ .Address }}" onchange="handleAddressCheckboxChange(this)">
+                <label class="check-hit"><input class="check-input address-checkbox" type="checkbox" value="{{ .Address }}" aria-label="选择地址" data-i18n-aria="dash.select_address" onchange="handleAddressCheckboxChange(this)"></label>
               </td>
               <td class="address"><a class="address-link" href="https://tronscan.org/#/address/{{ .Address }}" target="_blank" rel="noopener noreferrer">{{ .Address }}</a></td>
               <td class="num"><button class="balance-link num" type="button" onclick="openTransferModal('{{ .Address }}', 'TRX')">{{ .TRXBalance }}</button></td>
@@ -1255,7 +1423,7 @@
       <div class="wallet-card">
         <div class="wallet-head">
           <div class="wallet-head-left">
-            <input class="check-input address-checkbox" type="checkbox" value="{{ .Address }}" onchange="handleAddressCheckboxChange(this)">
+            <label class="check-hit"><input class="check-input address-checkbox" type="checkbox" value="{{ .Address }}" aria-label="选择地址" data-i18n-aria="dash.select_address" onchange="handleAddressCheckboxChange(this)"></label>
             <div class="wallet-address"><a class="address-link" href="https://tronscan.org/#/address/{{ .Address }}" target="_blank" rel="noopener noreferrer">{{ .Address }}</a></div>
           </div>
           <div class="tag" data-i18n="dash.tag_monitoring">监控中</div>
@@ -1282,7 +1450,15 @@
       {{ end }}
     </div>
     {{ else }}
-    <div class="empty">{{ if or .AddressQuery .MnemonicTag }}<span data-i18n="dash.empty_no_match">未找到匹配的 Tron 地址</span>{{ else }}<span data-i18n="dash.empty_none">暂无监控地址</span>{{ end }}</div>
+    <div class="empty">
+      {{ if or .AddressQuery .MnemonicTag }}
+      <span class="empty-title" data-i18n="dash.empty_no_match">未找到匹配的 Tron 地址</span>
+      <a class="empty-action" href="/" data-i18n="dash.empty_clear_filter">清空筛选条件</a>
+      {{ else }}
+      <span class="empty-title" data-i18n="dash.empty_none">暂无监控地址</span>
+      <span class="empty-hint" data-i18n="dash.empty_none_hint">添加监控地址后，这里会显示余额与操作。</span>
+      {{ end }}
+    </div>
     {{ end }}
 
     {{ if gt .TotalPages 0 }}
@@ -1305,20 +1481,20 @@
       </div>
     </div>
     {{ end }}
-  </div>
-  <div id="toast" class="toast"></div>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="confirmMask" class="confirm-mask">
-    <div class="confirm-dialog">
+    <div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
       <h3 id="confirmTitle" class="confirm-title" data-i18n="dash.confirm_title">确认操作</h3>
       <p id="confirmText" class="confirm-text"></p>
       <div class="confirm-actions">
-        <button id="confirmCancelBtn" class="confirm-btn" type="button" data-i18n="dash.cancel">取消</button>
+        <button id="confirmCancelBtn" class="confirm-btn" type="button" data-modal-cancel data-i18n="dash.cancel">取消</button>
         <button id="confirmOkBtn" class="confirm-btn danger" type="button" data-i18n="dash.confirm">确认</button>
       </div>
     </div>
   </div>
   <div id="completionMask" class="completion-mask">
-    <div class="completion-dialog">
+    <div class="completion-dialog" role="dialog" aria-modal="true" aria-labelledby="completionTitle">
       <div class="completion-badge" data-i18n="dash.completion_badge">任务完成</div>
       <h3 id="completionTitle" class="completion-title" data-i18n="dash.completion_title">操作已完成</h3>
       <p id="completionText" class="completion-text"></p>
@@ -1328,25 +1504,25 @@
     </div>
   </div>
   <div id="mnemonicMask" class="mnemonic-mask">
-    <div class="mnemonic-dialog">
-      <h3 class="mnemonic-title" data-i18n="dash.mnemonic_title">输入助记词</h3>
+    <div class="mnemonic-dialog" role="dialog" aria-modal="true" aria-labelledby="mnemonicTitle">
+      <h3 id="mnemonicTitle" class="mnemonic-title" data-i18n="dash.mnemonic_title">输入助记词</h3>
       <p class="mnemonic-text" data-i18n="dash.mnemonic_text">请输入 12 或 24 个助记词单词。助记词只会存放在服务内存中，最多保留 1 分钟。</p>
       <textarea id="mnemonicInput" class="mnemonic-textarea" data-i18n-ph="dash.mnemonic_ph" placeholder="请以空格分隔助记词单词"></textarea>
       <div id="mnemonicError" class="mnemonic-error"></div>
       <div class="mnemonic-actions">
-        <button id="mnemonicCancelBtn" class="confirm-btn" type="button" data-i18n="dash.cancel">取消</button>
+        <button id="mnemonicCancelBtn" class="confirm-btn" type="button" data-modal-cancel data-i18n="dash.cancel">取消</button>
         <button id="mnemonicOkBtn" class="confirm-btn danger" type="button" data-i18n="dash.mnemonic_ok">确认保存</button>
       </div>
     </div>
   </div>
   <div id="transferMask" class="transfer-mask">
-    <div class="transfer-dialog">
+    <div class="transfer-dialog" role="dialog" aria-modal="true" aria-labelledby="transferTitle">
       <div class="transfer-head">
         <div>
           <h3 id="transferTitle" class="transfer-title" data-i18n="dash.transfer_title">流水记录</h3>
           <p id="transferMeta" class="transfer-meta"></p>
         </div>
-        <button class="transfer-close" type="button" onclick="closeTransferModal()" data-i18n="dash.transfer_close">关闭</button>
+        <button class="transfer-close" type="button" data-modal-cancel onclick="closeTransferModal()" data-i18n="dash.transfer_close">关闭</button>
       </div>
       <div class="transfer-toolbar">
         <div class="transfer-tabs">
@@ -1360,15 +1536,16 @@
         <div id="transferEmpty" class="transfer-empty" style="display:none;" data-i18n="dash.transfer_empty">记录为空</div>
         <div id="transferTableWrap" class="transfer-table-wrap" style="display:none;">
           <table class="transfer-table">
+            <caption class="sr-only" data-i18n="dash.table_transfers_caption">地址流水记录</caption>
             <thead>
               <tr>
-                <th data-i18n="dash.th_time">时间</th>
-                <th data-i18n="dash.th_block">区块</th>
-                <th data-i18n="dash.th_amount">金额</th>
-                <th data-i18n="dash.th_from">From</th>
-                <th data-i18n="dash.th_to">To</th>
-                <th data-i18n="dash.th_tx_hash">交易哈希</th>
-                <th data-i18n="dash.th_status">状态</th>
+                <th scope="col" data-i18n="dash.th_time">时间</th>
+                <th scope="col" data-i18n="dash.th_block">区块</th>
+                <th scope="col" data-i18n="dash.th_amount">金额</th>
+                <th scope="col" data-i18n="dash.th_from">From</th>
+                <th scope="col" data-i18n="dash.th_to">To</th>
+                <th scope="col" data-i18n="dash.th_tx_hash">交易哈希</th>
+                <th scope="col" data-i18n="dash.th_status">状态</th>
               </tr>
             </thead>
             <tbody id="transferTableBody"></tbody>
@@ -1400,6 +1577,82 @@
       requestId: 0
     };
 
+    let activeModal = null;
+    let modalReturnFocus = null;
+
+    function getModalFocusable(root) {
+      return Array.from(root.querySelectorAll(
+        'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'
+      )).filter(function (el) {
+        return el.offsetWidth > 0 || el.offsetHeight > 0;
+      });
+    }
+
+    function openModal(mask, focusTarget) {
+      if (!mask) {
+        return;
+      }
+      if (activeModal && activeModal !== mask) {
+        activeModal.classList.remove('show');
+      }
+      modalReturnFocus = document.activeElement;
+      mask.classList.add('show');
+      activeModal = mask;
+      document.body.style.overflow = 'hidden';
+      const target = focusTarget || getModalFocusable(mask)[0];
+      if (target && typeof target.focus === 'function') {
+        target.focus();
+      }
+    }
+
+    function closeModal(mask) {
+      if (!mask) {
+        return;
+      }
+      mask.classList.remove('show');
+      if (activeModal === mask) {
+        activeModal = null;
+      }
+      document.body.style.overflow = '';
+      if (modalReturnFocus && typeof modalReturnFocus.focus === 'function') {
+        modalReturnFocus.focus();
+      }
+      modalReturnFocus = null;
+    }
+
+    document.addEventListener('keydown', function (event) {
+      if (!activeModal) {
+        return;
+      }
+      if (event.key === 'Escape') {
+        const cancelBtn = activeModal.querySelector('[data-modal-cancel]');
+        if (cancelBtn) {
+          cancelBtn.click();
+        } else {
+          closeModal(activeModal);
+        }
+        return;
+      }
+      if (event.key === 'Tab') {
+        const focusable = getModalFocusable(activeModal);
+        if (!focusable.length) {
+          return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        } else if (!activeModal.contains(document.activeElement)) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    });
+
     function showToast(message) {
       const toast = document.getElementById('toast');
       toast.textContent = message;
@@ -1423,13 +1676,13 @@
       }
       titleNode.textContent = title;
       textNode.textContent = message;
-      mask.classList.add('show');
+      openModal(mask, okBtn);
       okBtn.onclick = () => {
-        mask.classList.remove('show');
+        closeModal(mask);
       };
       mask.onclick = (event) => {
         if (event.target === mask) {
-          mask.classList.remove('show');
+          closeModal(mask);
         }
       };
     }
@@ -1445,10 +1698,10 @@
         titleNode.textContent = title;
         textNode.textContent = message;
         okBtn.textContent = okText;
-        mask.classList.add('show');
+        openModal(mask, cancelBtn);
 
         confirmResolver = (result) => {
-          mask.classList.remove('show');
+          closeModal(mask);
           resolve(result);
         };
 
@@ -1476,11 +1729,10 @@
 
         input.value = '';
         errorNode.textContent = '';
-        mask.classList.add('show');
-        input.focus();
+        openModal(mask, input);
 
         mnemonicResolver = (result) => {
-          mask.classList.remove('show');
+          closeModal(mask);
           resolve(result);
         };
 
@@ -1524,7 +1776,7 @@
     }
 
     function closeTransferModal() {
-      document.getElementById('transferMask').classList.remove('show');
+      closeModal(document.getElementById('transferMask'));
     }
 
     function openTransferModal(address, asset) {
@@ -1532,7 +1784,8 @@
       transferState.asset = String(asset || '').trim().toUpperCase();
       transferState.direction = 'in';
       transferState.page = 1;
-      document.getElementById('transferMask').classList.add('show');
+      const mask = document.getElementById('transferMask');
+      openModal(mask, mask.querySelector('.transfer-close'));
       loadTransferPage();
     }
 
@@ -2085,6 +2338,55 @@
       }
     }
 
+    function themeColor(name, fallback) {
+      const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      return value || fallback;
+    }
+
+    // Text alternative for the canvas chart, exposed to assistive technologies.
+    function renderChartDataTable(labels, energyValues, activateValues) {
+      const host = document.getElementById('chartDataTable');
+      if (!host || typeof t !== 'function') {
+        return;
+      }
+      host.textContent = '';
+      if (!Array.isArray(labels) || !labels.length) {
+        return;
+      }
+      const table = document.createElement('table');
+      const caption = document.createElement('caption');
+      caption.textContent = t('dash.chart_data_caption');
+      table.appendChild(caption);
+
+      const thead = document.createElement('thead');
+      const headRow = document.createElement('tr');
+      [t('dash.th_date'), t('dash.series_energy'), t('dash.series_activate')].forEach((text) => {
+        const th = document.createElement('th');
+        th.scope = 'col';
+        th.textContent = text;
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      labels.forEach((label, index) => {
+        const row = document.createElement('tr');
+        const th = document.createElement('th');
+        th.scope = 'row';
+        th.textContent = label;
+        row.appendChild(th);
+        [energyValues[index] || 0, activateValues[index] || 0].forEach((value) => {
+          const td = document.createElement('td');
+          td.textContent = String(value);
+          row.appendChild(td);
+        });
+        tbody.appendChild(row);
+      });
+      table.appendChild(tbody);
+      host.appendChild(table);
+    }
+
     function drawEnergyChart() {
       const canvas = document.getElementById('energyChart');
       if (!canvas || !canvas.getContext) {
@@ -2107,6 +2409,7 @@
         const num = Number(value);
         return Number.isFinite(num) ? num : 0;
       });
+      renderChartDataTable(energyChartLabels, energyChartValues, activateChartValues);
       const ctx = canvas.getContext('2d');
       const width = canvas.width;
       const height = canvas.height;
@@ -2119,12 +2422,19 @@
       const barGap = 4;
       const barWidth = Math.max(6, Math.floor((groupWidth - barGap) / 2));
       const barHits = [];
+      const surfaceColor = themeColor('--surface', '#ffffff');
+      const axisColor = themeColor('--line-strong', '#e2e6ee');
+      const gridColor = themeColor('--line', '#f1f5f9');
+      const dimColor = themeColor('--ink-3', '#8a93a5');
+      const labelColor = themeColor('--ink-2', '#4b5565');
+      const accentColor = themeColor('--accent', '#1f6feb');
+      const quietColor = themeColor('--series-quiet', '#94a3b8');
 
       ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = surfaceColor;
       ctx.fillRect(0, 0, width, height);
 
-      ctx.strokeStyle = '#e2e6ee';
+      ctx.strokeStyle = axisColor;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(padding.left, padding.top);
@@ -2132,14 +2442,14 @@
       ctx.lineTo(padding.left + chartWidth, padding.top + chartHeight);
       ctx.stroke();
 
-      ctx.fillStyle = '#8a93a5';
+      ctx.fillStyle = dimColor;
       ctx.font = '12px sans-serif';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
       for (let i = 0; i <= 4; i++) {
         const value = Math.round((maxValue / 4) * (4 - i));
         const y = padding.top + (chartHeight / 4) * i;
-        ctx.strokeStyle = '#f1f5f9';
+        ctx.strokeStyle = gridColor;
         ctx.beginPath();
         ctx.moveTo(padding.left, y);
         ctx.lineTo(padding.left + chartWidth, y);
@@ -2148,8 +2458,8 @@
       }
 
       const series = [
-        { name: t('dash.series_energy'), color: '#1f6feb', values: energyChartValues },
-        { name: t('dash.series_activate'), color: '#94a3b8', values: activateChartValues }
+        { name: t('dash.series_energy'), color: accentColor, values: energyChartValues },
+        { name: t('dash.series_activate'), color: quietColor, values: activateChartValues }
       ];
 
       series.forEach((item, seriesIndex) => {
@@ -2165,7 +2475,7 @@
           }
           ctx.fillStyle = item.color;
           ctx.fillRect(x, y, barWidth, h);
-          ctx.strokeStyle = '#ffffff';
+          ctx.strokeStyle = surfaceColor;
           ctx.lineWidth = 1;
           ctx.strokeRect(x, y, barWidth, h);
           barHits.push({
@@ -2178,7 +2488,7 @@
             name: item.name,
           });
 
-          ctx.fillStyle = '#5b6474';
+          ctx.fillStyle = labelColor;
           ctx.font = '10px sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'bottom';
@@ -2187,7 +2497,7 @@
       });
 
       if (!barHits.length) {
-        ctx.fillStyle = '#94a3b8';
+        ctx.fillStyle = dimColor;
         ctx.font = '13px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -2202,12 +2512,12 @@
       series.forEach((item) => {
         ctx.fillStyle = item.color;
         ctx.fillRect(legendX, legendY, 10, 10);
-        ctx.fillStyle = '#4b5565';
+        ctx.fillStyle = labelColor;
         ctx.fillText(item.name, legendX + 14, legendY + 5);
         legendX += ctx.measureText(item.name).width + 36;
       });
 
-      ctx.fillStyle = '#8a93a5';
+      ctx.fillStyle = dimColor;
       ctx.font = '11px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
@@ -2276,6 +2586,11 @@
       "dash.series_energy": ["Energy dispatch", "发能次数"],
       "dash.series_activate": ["Activation", "激活次数"],
       "dash.chart_point_sep": [": ", "："],
+      "dash.chart_aria": ["Daily energy dispatch and activation count bar chart", "每日发能和激活次数柱状图"],
+      "dash.chart_data_caption": ["Chart data table", "图表数据表"],
+      "dash.th_date": ["Date", "日期"],
+      "dash.table_addresses_caption": ["Monitored address balances", "监控地址余额列表"],
+      "dash.table_transfers_caption": ["Address transaction history", "地址流水记录"],
 
       "dash.selected_prefix": ["Selected", "当前页已选"],
       "dash.selected_suffix": ["addresses on this page", "个地址"],
@@ -2288,6 +2603,8 @@
       "dash.batch_energy": ["Batch energy dispatch", "批量发能"],
 
       "dash.th_address": ["Address", "地址"],
+      "dash.select_all": ["Select all addresses on this page", "全选本页地址"],
+      "dash.select_address": ["Select this address", "选择该地址"],
       "dash.th_trx_balance": ["TRX Balance", "TRX 余额"],
       "dash.th_usdt_balance": ["USDT Balance", "USDT 余额"],
       "dash.th_updated": ["Updated At", "更新时间"],
@@ -2297,7 +2614,9 @@
       "dash.tag_monitoring": ["Monitoring", "监控中"],
 
       "dash.empty_no_match": ["No matching Tron address found", "未找到匹配的 Tron 地址"],
+      "dash.empty_clear_filter": ["Clear filters", "清空筛选条件"],
       "dash.empty_none": ["No monitored address yet", "暂无监控地址"],
+      "dash.empty_none_hint": ["Add a monitored address and its balances and actions will show up here.", "添加监控地址后，这里会显示余额与操作。"],
 
       "dash.pager_prefix": ["Page ", "第 "],
       "dash.pager_mid1": [", ", " 页，每页 "],
@@ -2442,6 +2761,14 @@
         drawEnergyChart();
       }
     });
+
+    if (window.matchMedia) {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+        if (typeof drawEnergyChart === 'function') {
+          drawEnergyChart();
+        }
+      });
+    }
 
     applyLang();
     if (typeof drawEnergyChart === 'function') {

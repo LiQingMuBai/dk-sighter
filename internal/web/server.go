@@ -350,17 +350,18 @@ func NewHDWalletServer(
 	if err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(cfg.Username) == "" || strings.TrimSpace(cfg.Password) == "" {
-		return nil, fmt.Errorf("web username/password is required")
+	username, password := cfg.DesktopCredentials()
+	if strings.TrimSpace(username) == "" || strings.TrimSpace(password) == "" {
+		return nil, fmt.Errorf("desktop username/password is required")
 	}
 
 	return &Server{
 		listen:                cfg.Listen,
 		templates:             tmpl,
-		username:              cfg.Username,
-		password:              cfg.Password,
-		sessionName:           cfg.SessionName,
-		sessionToken:          buildSessionToken(cfg.Username, cfg.Password),
+		username:              username,
+		password:              password,
+		sessionName:           cfg.DesktopSessionCookieName(),
+		sessionToken:          buildSessionToken(username, password),
 		apiKey:                strings.TrimSpace(cfg.APIKey),
 		energyProviders:       energyProviders,
 		defaultEnergyProvider: strings.ToLower(strings.TrimSpace(defaultEnergyProvider)),
